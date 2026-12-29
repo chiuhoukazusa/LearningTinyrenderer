@@ -102,7 +102,10 @@ namespace rst {
 		NewZ.Normalize();
 
 		myEigen::Matrixf4x4 mInv(NewX, NewY, NewZ, NewZero);
-		myEigen::Matrixf4x4 m = myEigen::Matrix4x4Inverse(mInv);
+		bool ortho = std::fabs(myEigen::dotProduct(NewX.xyz(), NewY.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewY.xyz(), NewZ.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewZ.xyz(), NewX.xyz())) < 1e-5f;
+		myEigen::Matrixf4x4 m = ortho ? myEigen::Matrix4x4RigidInverse(mInv) : myEigen::Matrix4x4Inverse(mInv);
 		return Transform(m, mInv);
 	}
 
@@ -118,7 +121,10 @@ namespace rst {
 		NewZ.Normalize();
 
 		myEigen::Matrixf4x4 m(NewX, NewY, NewZ, NewZero);
-		return Transform(m, myEigen::Matrix4x4Inverse(m));
+		bool ortho = std::fabs(myEigen::dotProduct(NewX.xyz(), NewY.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewY.xyz(), NewZ.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewZ.xyz(), NewX.xyz())) < 1e-5f;
+		return Transform(m, ortho ? myEigen::Matrix4x4RigidInverse(m) : myEigen::Matrix4x4Inverse(m));
 	}
 
 	Transform Modeling(const myEigen::Vector3f& translate,
