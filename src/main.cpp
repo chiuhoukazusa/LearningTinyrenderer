@@ -10,6 +10,7 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 using std::cout;
@@ -79,74 +80,46 @@ namespace rst
 
     private:
 
-		myEigen::Vector3f sample(const myEigen::Vector2f texcoord, const std::vector<TGAImage>& texture)
+		std::optional<myEigen::Vector3f> sample(const myEigen::Vector2f texcoord, const std::vector<TGAImage>& texture)
 		{
-			if (!texture.empty())
+			if (texture.empty())
+				return std::nullopt;
+
+			float max_level = static_cast<float>(texture.size() - 1);
+			float mipmap_level = 0.0f;
+			if (ddx != -1.0f || ddy != -1.0f)
 			{
-				float mipmap_level = 0;
-				if (ddx != -1.0f || ddy != -1.0f)
-				{
-                    float max_level = static_cast<float>(texture.size() - 1);
-                    float d = std::max(ddx * texture[0].width(), ddy * texture[0].height());
-                    mipmap_level = (d > 0.0f) ? std::log2(d) : 0.0f;
-                    if (mipmap_level < 0)
-                    {
-                        mipmap_level = 0;
-                        TGAColor var = bilinearInterpolate(texture[mipmap_level],
-                            texcoord.x * texture[mipmap_level].width(),
-                            texcoord.y * texture[mipmap_level].height());
-                        return myEigen::Vector3f(var.bgra[2] / 255.0, var.bgra[1] / 255.0, var.bgra[0] / 255.0);
-                    }
-                    if (mipmap_level > max_level)
-                    {
-                        mipmap_level = max_level;
-                        TGAColor var = bilinearInterpolate(texture[mipmap_level],
-                            texcoord.x * texture[mipmap_level].width(),
-                            texcoord.y * texture[mipmap_level].height());
-                        return myEigen::Vector3f(var.bgra[2] / 255.0, var.bgra[1] / 255.0, var.bgra[0] / 255.0);
-                    }                  
-				}
-
-                int f_mipmap_level = floor(mipmap_level);
-                int c_mipmap_level = ceil(mipmap_level);
-
-                assert(f_mipmap_level >= 0);
-
-				TGAColor f_var = bilinearInterpolate(texture[f_mipmap_level],
-					texcoord.x * texture[f_mipmap_level].width(),
-					texcoord.y * texture[f_mipmap_level].height());
-                TGAColor c_var = bilinearInterpolate(texture[c_mipmap_level],
-                    texcoord.x * texture[c_mipmap_level].width(),
-                    texcoord.y * texture[c_mipmap_level].height());
-                TGAColor var = ColorLerp(f_var, c_var, mipmap_level - f_mipmap_level);
-				return myEigen::Vector3f(var.bgra[2] / 255.0, var.bgra[1] / 255.0, var.bgra[0] / 255.0);
+				float d = std::max(ddx * texture[0].width(), ddy * texture[0].height());
+				mipmap_level = (d > 0.0f) ? std::log2(d) : 0.0f;
+				mipmap_level = std::clamp(mipmap_level, 0.0f, max_level);
 			}
-			else { return myEigen::Vector3f(-200, -200, -200); }
+
+			int f_mipmap_level = static_cast<int>(std::floor(mipmap_level));
+			int c_mipmap_level = static_cast<int>(std::ceil(mipmap_level));
+			assert(f_mipmap_level >= 0);
+
+			TGAColor f_var = bilinearInterpolate(texture[f_mipmap_level],
+				texcoord.x * texture[f_mipmap_level].width(),
+				texcoord.y * texture[f_mipmap_level].height());
+			TGAColor var = f_var;
+			if (c_mipmap_level != f_mipmap_level)
+			{
+				TGAColor c_var = bilinearInterpolate(texture[c_mipmap_level],
+					texcoord.x * texture[c_mipmap_level].width(),
+					texcoord.y * texture[c_mipmap_level].height());
+				var = ColorLerp(f_var, c_var, mipmap_level - static_cast<float>(f_mipmap_level));
+			}
+			return myEigen::Vector3f(var.bgra[2] / 255.0f, var.bgra[1] / 255.0f, var.bgra[0] / 255.0f);
 		}
 
-        void calculate_Texture(const Material* material, const myEigen::Vector2f texcoord,
+		void calculate_Texture(const Material* material, const myEigen::Vector2f texcoord,
 			myEigen::Vector3f& Ka, myEigen::Vector3f& Kd,
 			myEigen::Vector3f& Ks, myEigen::Vector3f& Ke)
 		{
-			//Ke
-			Ke = sample(texcoord, material->map_Ke);
-			if (Ke.x == -200 && Ke.y == -200 && Ke.z == -200)
-				Ke = material->Ke;
-
-			//Kd
-            Kd = sample(texcoord, material->map_Kd);
-            if (Kd.x == -200 && Kd.y == -200 && Kd.z == -200)
-                Kd = material->Kd;
-
-			//Ka
-            Ka = sample(texcoord, material->map_Ka);
-            if (Ka.x == -200 && Ka.y == -200 && Ka.z == -200)
-                Ka = material->Ka;
-
-			//Ks
-            Ks = sample(texcoord, material->map_Ks);
-            if (Ks.x == -200 && Ks.y == -200 && Ks.z == -200)
-                Ks = material->Ks;
+			Ke = sample(texcoord, material->map_Ke).value_or(material->Ke);
+			Kd = sample(texcoord, material->map_Kd).value_or(material->Kd);
+			Ka = sample(texcoord, material->map_Ka).value_or(material->Ka);
+			Ks = sample(texcoord, material->map_Ks).value_or(material->Ks);
 
 		}
 
@@ -205,9 +178,9 @@ namespace rst
 
             Normal = myEigen::Vector3f(vertex.normal.x, vertex.normal.y, vertex.normal.z).Normalize();
             //Bump (tangent-space normal mapping via 2x2 UV Jacobian inverse)
-            if (!material->map_Bump.empty())
+            if (auto uvOpt = sample(vertex.texcoord, material->map_Bump))
             {
-                myEigen::Vector3f uv = sample(vertex.texcoord, material->map_Bump);
+                const myEigen::Vector3f& uv = *uvOpt;
                 myEigen::Vector3f uv_vec(uv.x * 2.0f - 1.0f,
                                          uv.y * 2.0f - 1.0f,
                                          uv.z * 2.0f - 1.0f);

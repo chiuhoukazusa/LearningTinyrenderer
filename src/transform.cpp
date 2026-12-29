@@ -168,17 +168,7 @@ namespace rst {
 
 	Transform Orthographic(const myEigen::Vector3f& lbn, const myEigen::Vector3f& rtf)
 	{
-		float left = lbn.x;
-		float bottom = lbn.y;
-		float near = lbn.z;
-		float right = rtf.x;
-		float top = rtf.y;
-		float far = rtf.z;
-		myEigen::Matrixf4x4 m(2.0f / fabs(right - left), 0.0f, 0.0f, -(right + left) / fabs(right - left),
-			0.0f, 2.0f / fabs(top - bottom), 0.0f, -(top + bottom) / fabs(top - bottom),
-			0.0f, 0.0f, 2.0f / fabs(near - far), -(near + far) / fabs(near - far),
-			0.0f, 0.0f, 0.0f, 1.0f);
-		return Transform(m, myEigen::Matrix4x4Inverse(m));
+		return Orthographic(lbn.x, lbn.y, lbn.z, rtf.x, rtf.y, rtf.z);
 	}
 
 	Transform Perspective(float zneardis, float zfardis, float fovY, float aspect)
