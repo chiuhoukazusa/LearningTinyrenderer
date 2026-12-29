@@ -50,6 +50,34 @@ namespace rst
         Transform modeling;
         Transform viewing;
         Transform projection;
+        Transform mvn;
+        bool cameraReady = false;
+        bool frameTransformsReady = false;
+        float cachedTheta = 0.0f;
+
+    public:
+        void updateCameraTransforms()
+        {
+            viewing = Camera(eye_pos, gaze_dir, view_up);
+            projection = Perspective(zneardis, zfardis, fovY, aspect);
+            cameraReady = true;
+            frameTransformsReady = false;
+        }
+
+        void updateFrameTransforms()
+        {
+            if (!cameraReady) updateCameraTransforms();
+            auto rotateAxis = myEigen::Vector3f(0, 1, 0);
+            modeling = Modeling(myEigen::Vector3f(0),
+                                myEigen::Vector3f(1),
+                                rotateAxis, theta_uniform);
+            mvn = viewing * modeling;
+            mvn.toNormal();
+            cachedTheta = theta_uniform;
+            frameTransformsReady = true;
+        }
+
+    private:
 
 		myEigen::Vector3f sample(const myEigen::Vector2f texcoord, const std::vector<TGAImage>& texture)
 		{
@@ -142,22 +170,16 @@ namespace rst
 
         virtual void VertexShader(Triangle& primitive) override
         {
-            auto rotateAxis = myEigen::Vector3f(0, 1, 0);
-
-            modeling        = Modeling(myEigen::Vector3f(0),
-                                       myEigen::Vector3f(1),
-                                       myEigen::Vector3f(rotateAxis), theta_uniform);
-            viewing         = Camera(eye_pos, gaze_dir, view_up);
-            projection      = Perspective(zneardis, zfardis, fovY, aspect);
-
-            Transform mvn   = viewing * modeling;
-            mvn.toNormal();
+            if (!frameTransformsReady || cachedTheta != theta_uniform)
+            {
+                updateFrameTransforms();
+            }
 
             //model space -> world space -> camera space
             for (auto& v : primitive.vertex)
             {
                 v.worldPos = modeling(v.vertex);
-                v.vertex = viewing(modeling(v.vertex));
+                v.vertex = viewing(v.worldPos);
                 v.normal = mvn(v.normal);
             }
 
@@ -290,6 +312,7 @@ int main(int argc, char** argv)
     }
 
     rst::Shader shader;
+    shader.updateCameraTransforms();
     light.position = rst::Camera(eye_pos, gaze_dir, view_up)(light.position);
     shader.lights.push_back(light);
 
@@ -311,6 +334,7 @@ int main(int argc, char** argv)
         rst.SetTheta(angle);
 
         shader.theta_uniform = angle;
+        shader.updateFrameTransforms();
 
         rst.SetRotateAxis(myEigen::Vector3f(0, 1, 0));
         //rst.TurnOnBackCulling();
