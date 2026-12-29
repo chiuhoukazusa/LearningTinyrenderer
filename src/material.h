@@ -17,10 +17,10 @@ namespace rst
 		myEigen::Vector3f Kd;
 		myEigen::Vector3f Ka;
 		myEigen::Vector3f Ks;
-		float illum;
-		float Ns;
-		float d;
-		float Ni;
+		float illum = 2.0f;
+		float Ns = 10.0f;
+		float d = 1.0f;
+		float Ni = 1.0f;
 
 		std::vector<TGAImage> map_Ke;
 		std::vector<TGAImage> map_Kd;

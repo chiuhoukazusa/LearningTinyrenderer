@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <cmath>
 #include "myEigen.hpp"
 #include "tgaimage.h"
 
