@@ -90,7 +90,7 @@ namespace rst {
 		return Transform(m, myEigen::Matrix4x4Transpose(m));
 	}
 
-	Transform WolrdToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
+	Transform WorldToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
 		const myEigen::Vector3f& newZero)
 	{
 		myEigen::Vector4f NewX(newX.x, newX.y, newX.z, 0);
@@ -102,7 +102,10 @@ namespace rst {
 		NewZ.Normalize();
 
 		myEigen::Matrixf4x4 mInv(NewX, NewY, NewZ, NewZero);
-		myEigen::Matrixf4x4 m = myEigen::Matrix4x4Inverse(mInv);
+		bool ortho = std::fabs(myEigen::dotProduct(NewX.xyz(), NewY.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewY.xyz(), NewZ.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewZ.xyz(), NewX.xyz())) < 1e-5f;
+		myEigen::Matrixf4x4 m = ortho ? myEigen::Matrix4x4RigidInverse(mInv) : myEigen::Matrix4x4Inverse(mInv);
 		return Transform(m, mInv);
 	}
 
@@ -118,7 +121,10 @@ namespace rst {
 		NewZ.Normalize();
 
 		myEigen::Matrixf4x4 m(NewX, NewY, NewZ, NewZero);
-		return Transform(m, myEigen::Matrix4x4Inverse(m));
+		bool ortho = std::fabs(myEigen::dotProduct(NewX.xyz(), NewY.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewY.xyz(), NewZ.xyz())) < 1e-5f &&
+		             std::fabs(myEigen::dotProduct(NewZ.xyz(), NewX.xyz())) < 1e-5f;
+		return Transform(m, ortho ? myEigen::Matrix4x4RigidInverse(m) : myEigen::Matrix4x4Inverse(m));
 	}
 
 	Transform Modeling(const myEigen::Vector3f& translate,
@@ -148,7 +154,7 @@ namespace rst {
 		myEigen::Vector3f newy = myEigen::crossProduct(newz, newx);
 		newy.Normalize();
 		myEigen::Vector3f newzero = eye_pos;
-		return WolrdToNewCoordinate(newx, newy, newz, newzero);
+		return WorldToNewCoordinate(newx, newy, newz, newzero);
 	}
 
 	Transform Orthographic(float left, float bottom, float near, float right, float top, float far)
@@ -162,17 +168,7 @@ namespace rst {
 
 	Transform Orthographic(const myEigen::Vector3f& lbn, const myEigen::Vector3f& rtf)
 	{
-		float left = lbn.x;
-		float bottom = lbn.y;
-		float near = lbn.z;
-		float right = rtf.x;
-		float top = rtf.y;
-		float far = rtf.z;
-		myEigen::Matrixf4x4 m(2.0f / fabs(right - left), 0.0f, 0.0f, -(right + left) / fabs(right - left),
-			0.0f, 2.0f / fabs(top - bottom), 0.0f, -(top + bottom) / fabs(top - bottom),
-			0.0f, 0.0f, 2.0f / fabs(near - far), -(near + far) / fabs(near - far),
-			0.0f, 0.0f, 0.0f, 1.0f);
-		return Transform(m, myEigen::Matrix4x4Inverse(m));
+		return Orthographic(lbn.x, lbn.y, lbn.z, rtf.x, rtf.y, rtf.z);
 	}
 
 	Transform Perspective(float zneardis, float zfardis, float fovY, float aspect)

@@ -1,5 +1,4 @@
 #pragma once
-#pragma optimize ("", off)
 #include <cmath>
 #include <string>
 #include "myEigen.hpp"
@@ -25,17 +24,6 @@ namespace rst
 		PointLight(const myEigen::Vector3f& position, const float intensity)
 			:position(position), intensity(intensity){}
 		std::string getType() { return std::string("PointLight"); }
-	};
-
-	class DirectionalLight : public Light
-	{
-	public:
-		myEigen::Vector3f direction;
-		float intensity;
-	public:
-		DirectionalLight(const myEigen::Vector3f& direction, const float intensity)
-			:direction(direction), intensity(intensity) {}
-		std::string getType() { return std::string("DirectionalLight"); }
 	};
 
 	inline TGAColor bilinearInterpolate(const TGAImage& texture, float u, float v)
@@ -78,6 +66,7 @@ namespace rst
 
 	class IShader {
 	public:
+		virtual ~IShader() = default;
 		virtual void setmtl(Material& material) = 0;
 		virtual void setddx(const float ddx) = 0;
 		virtual void setddy(const float ddy) = 0;
@@ -85,4 +74,3 @@ namespace rst
 		virtual TGAColor FragmentShader(Vertex& vertex) = 0;
 	};
 }
-#pragma optimize ("", on)

@@ -7,20 +7,28 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <limits>
 
 namespace rst {
 	rasterizer::rasterizer(const std::string& f, const TGAImage& img, const PointLight& light)
-		:filename(f), image(img), width(img.width()), height(img.height()),
-		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light)
+		:filename(f), width(img.width()), height(img.height()), image(img),
+		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light),
+		z_buffer(static_cast<size_t>(img.width()) * static_cast<size_t>(img.height()), -std::numeric_limits<float>::infinity())
 	{
-		image.flip_vertically(); /*让坐标原点位于图像左下角*/
-
 		eye_pos = myEigen::Vector3f(0, 0, 0);
 		gaze_dir = myEigen::Vector3f(0, 0, -1);
 		view_up = myEigen::Vector3f(0, 1, 0);
-		z_buffer.resize(img.width() * img.height());
-		std::fill(z_buffer.begin(), z_buffer.end(), -std::numeric_limits<float>::infinity());
+	}
+
+	rasterizer::rasterizer(const std::string& f, int w, int h, int bpp, const PointLight& light)
+		:filename(f), width(w), height(h), image(w, h, bpp),
+		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light),
+		z_buffer(static_cast<size_t>(w) * static_cast<size_t>(h), -std::numeric_limits<float>::infinity())
+	{
+		eye_pos = myEigen::Vector3f(0, 0, 0);
+		gaze_dir = myEigen::Vector3f(0, 0, -1);
+		view_up = myEigen::Vector3f(0, 1, 0);
 	}
 
 	void rasterizer::draw_line(const myEigen::Vector2i& v0, const myEigen::Vector2i& v1) {
@@ -99,8 +107,17 @@ namespace rst {
 		}
 	}
 
-	void rasterizer::output() {
-		image.write_tga_file(filename + ".tga");
+	bool rasterizer::output() {
+		std::filesystem::path outPath(filename + ".tga");
+		if (outPath.has_parent_path()) {
+			std::error_code ec;
+			std::filesystem::create_directories(outPath.parent_path(), ec);
+			if (ec) {
+				std::cerr << "Failed to create output directory: " << outPath.parent_path() << " (" << ec.message() << ")" << std::endl;
+				return false;
+			}
+		}
+		return image.write_tga_file(outPath.string());
 	}
 
 	void rasterizer::SetCamera(const myEigen::Vector3f& eye_pos)
@@ -250,170 +267,6 @@ namespace rst {
 		}
 	}
 
-	static Vertex clip_vert(const Vertex& _v1, const Vertex& _v2, int& code1, const int& code2,
-		const int leftBound, const int rightBound, const int bottomBound, const int topBound, 
-		const std::array<myEigen::Vector4f, 2>& clipSpacePos)
-	{
-		const int left = 1;
-		const int right = 2;
-		const int bottom = 4;
-		const int top = 8;
-
-		auto v1 = _v1;
-		auto& v2 = _v2;
-		if ((left & code1) != 0)
-		{
-			float lerpNumber = (leftBound - v1.vertex.x) / (v2.vertex.x - v1.vertex.x);
-			v1 = perspectiveLerp(_v1, _v2, lerpNumber, clipSpacePos[0], clipSpacePos[1]);
-			v1.vertex = lerp(_v1.vertex, _v2.vertex, lerpNumber);
-			v1.vertex.x += 0.001f;
-		}
-		else if ((right & code1) != 0)
-		{
-			float lerpNumber = (v1.vertex.x - rightBound) / (v1.vertex.x - v2.vertex.x);
-			v1 = perspectiveLerp(_v1, _v2, lerpNumber, clipSpacePos[0], clipSpacePos[1]);
-			v1.vertex = lerp(_v1.vertex, _v2.vertex, lerpNumber);
-			v1.vertex.x -= 0.001f;
-		}
-		else if ((bottom & code1) != 0)
-		{
-			float lerpNumber = (bottomBound - v1.vertex.y) / (v2.vertex.y - v1.vertex.y);
-			v1 = perspectiveLerp(_v1, _v2, lerpNumber, clipSpacePos[0], clipSpacePos[1]);
-			v1.vertex = lerp(_v1.vertex, _v2.vertex, lerpNumber);
-			v1.vertex.y += 0.001f;
-		}
-		else if ((top & code1) != 0)
-		{
-			float lerpNumber = (v1.vertex.y - topBound) / (v1.vertex.y - v2.vertex.y);
-			v1 = perspectiveLerp(_v1, _v2, lerpNumber, clipSpacePos[0], clipSpacePos[1]);
-			v1.vertex = lerp(_v1.vertex, _v2.vertex, lerpNumber);
-			v1.vertex.y -= 0.001f;
-		}
-
-		code1 = 0;
-		if (v1.vertex.x < leftBound) code1 = (code1 | left);
-		if (v1.vertex.x > rightBound) code1 = (code1 | right);
-		if (v1.vertex.y < bottomBound) code1 = (code1 | bottom);
-		if (v1.vertex.y > topBound) code1 = (code1 | top);
-
-		return v1;
-	}
-
-	Line rasterizer::clip_line(const Line& line,
-		const std::array<myEigen::Vector4f, 2>& clipSpacePos)
-	{
-		Vertex v[2];
-		v[0] = line.v1, v[1] = line.v2;
-		int code[2];
-		code[0] = 0, code[1] = 0;
-		const int left = 1;
-		const int right = 2;
-		const int bottom = 4;
-		const int top = 8;
-
-		auto vert1 = v[0];
-		auto vert2 = v[1];
-
-		for (size_t i = 0; i < 2; i++)
-		{
-			if (v[i].vertex.x < 0) code[i] = code[i] | 1;
-			if (v[i].vertex.x > width) code[i] = code[i] | 2;
-			if (v[i].vertex.y < 0) code[i] = code[i] | 4;
-			if (v[i].vertex.y > height) code[i] = code[i] | 8;
-		}
-
-		while (code[0] != 0 || code[1] != 0)
-		{
-			if ((code[0] & code[1]) != 0) return Line();
-			vert1 = clip_vert(vert1, vert2, code[0], code[1], 0, width, 0, height, { clipSpacePos[0], clipSpacePos[1] });
-			vert2 = clip_vert(vert2, vert1, code[1], code[0], 0, width, 0, height, { clipSpacePos[1], clipSpacePos[0] });
-		}
-		return Line(vert1, vert2);
-	}
-
-	std::vector<Vertex> rasterizer::clip_Cohen_Sutherland(const Triangle& t,
-		const std::array<myEigen::Vector4f, 3>& clipSpacePos)
-	{
-		auto v = t.vertex;
-
-		std::array<Line, 3> line
-		{
-			Line(v[0], v[1]),
-			Line(v[1], v[2]),
-			Line(v[2], v[0])
-		};
-
-		line[0] = clip_line(line[0], { clipSpacePos[0], clipSpacePos[1] });
-		line[1] = clip_line(line[1], { clipSpacePos[1], clipSpacePos[2] });
-		line[2] = clip_line(line[2], { clipSpacePos[2], clipSpacePos[0] });
-
-		int cnt = 0;
-		for (auto& i : line) { if (i.empty()) cnt++; }
-
-		if (cnt == 3) return {};
-		if (cnt == 2)
-		{
-			return {};
-		}
-		else if (cnt == 1)
-		{
-			for (size_t i = 0; i < 3; i++)
-			{
-				if (line[i].empty())
-				{
-					if (i == 0) {
-						line[i].v1 = line[2].v2;
-						line[i].v2 = line[1].v1;
-					}
-					else if (i == 1)
-					{
-						line[i].v1 = line[0].v2;
-						line[i].v2 = line[2].v1;
-					}
-					else if (i == 2)
-					{
-						line[i].v1 = line[1].v2;
-						line[i].v2 = line[0].v1;
-					}
-				}
-			}
-		}
-
-
-		std::vector<Vertex> newVert;
-		newVert.reserve(6);
-
-		if (fabs(line[2].v2.vertex.x - line[0].v1.vertex.x) < 0.0001f && fabs(line[2].v2.vertex.y - line[0].v1.vertex.y) < 0.0001f)
-		{
-			newVert.emplace_back(line[0].v1);
-		}
-		else
-		{
-			newVert.emplace_back(line[2].v2);
-			newVert.emplace_back(line[0].v1);
-		}
-		if (fabs(line[0].v2.vertex.x - line[1].v1.vertex.x) < 0.0001f && fabs(line[0].v2.vertex.y - line[1].v1.vertex.y) < 0.0001f)
-		{
-			newVert.emplace_back(line[1].v1);
-		}
-		else
-		{
-			newVert.emplace_back(line[0].v2);
-			newVert.emplace_back(line[1].v1);
-		}
-		if (fabs(line[1].v2.vertex.x - line[2].v1.vertex.x) < 0.0001f && fabs(line[1].v2.vertex.y - line[2].v1.vertex.y) < 0.0001f)
-		{
-			newVert.emplace_back(line[2].v1);
-		}
-		else
-		{
-			newVert.emplace_back(line[1].v2);
-			newVert.emplace_back(line[2].v1);
-		}
-
-		return newVert;
-	}
-
 	void rasterizer::rasterize_wireframe(const Triangle& m)
 	{
 		myEigen::Vector2i a(std::floor(m.vertex[0].vertex.x + 0.5), std::floor(m.vertex[0].vertex.y + 0.5));
@@ -424,129 +277,6 @@ namespace rst {
 		draw_line(b, c);
 		draw_line(c, a);
 	}
-
-	void rasterizer::rasterize_edge_walking(const Triangle& m, IShader& shader,
-		const std::array<myEigen::Vector4f, 3>& clipSpacePos)
-	{
-		Triangle t = m;
-		auto csp = clipSpacePos;
-		if (t.vertex[0].vertex.y > t.vertex[1].vertex.y) {
-			std::swap(t.vertex[0], t.vertex[1]);
-			std::swap(csp[0], csp[1]);
-		}
-		if (t.vertex[0].vertex.y > t.vertex[2].vertex.y) {
-			std::swap(t.vertex[0], t.vertex[2]);
-			std::swap(csp[0], csp[2]);
-		}
-		if (t.vertex[1].vertex.y > t.vertex[2].vertex.y) {
-			std::swap(t.vertex[1], t.vertex[2]);
-			std::swap(csp[1], csp[2]);
-		}
-		float longEdge = t.vertex[2].vertex.y - t.vertex[0].vertex.y;
-		if (longEdge == 0) { return; }
-
-		Vertex pixel;
-
-		//scan the bottom triangle
-		float shortEdgeBottom = t.vertex[1].vertex.y - t.vertex[0].vertex.y;
-		if (shortEdgeBottom != 0)
-		{
-			for (int y = std::ceil(t.vertex[0].vertex.y - 0.5f); y < std::ceil(t.vertex[1].vertex.y - 0.5f); y++)
-			{
-				if (y < 0 || y >= height) continue;
-
-				float shortLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / shortEdgeBottom;
-				float longLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / longEdge;
-				
-				auto interpClipW = [](float w0, float w1, float t) -> float {
-					float invW = (1.0f - t) / w0 + t / w1;
-					return (std::fabs(invW) > 1e-8f) ? (1.0f / invW) : w0;
-				};
-				Vertex shortVertex = perspectiveLerp(t.vertex[0], t.vertex[1], shortLerp, csp[0], csp[1]);
-				Vertex longVertex = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
-				shortVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[1].vertex, shortLerp);
-				longVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[2].vertex, longLerp);
-				myEigen::Vector4f shortClip(0, 0, 0, interpClipW(csp[0].w, csp[1].w, shortLerp));
-				myEigen::Vector4f longClip(0, 0, 0, interpClipW(csp[0].w, csp[2].w, longLerp));
-
-				if (shortVertex.vertex.x > longVertex.vertex.x)
-				{
-					std::swap(shortVertex, longVertex);
-					std::swap(shortClip, longClip);
-				}
-
-				float spanWidth = longVertex.vertex.x - shortVertex.vertex.x;
-				if (spanWidth == 0) continue;
-
-				for (int i = std::ceil(shortVertex.vertex.x - 0.5f); i < std::ceil(longVertex.vertex.x - 0.5f); i++)
-				{
-					if (i < 0 || i >= width) continue;
-					float lerpNumber = ((float)i + 0.5f - shortVertex.vertex.x) / spanWidth;
-					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortClip, longClip);
-					pixel.vertex = lerp(shortVertex.vertex, longVertex.vertex, lerpNumber);
-
-					pixel.vertexColor = shader.FragmentShader(pixel);
-
-					if (pixel.vertex.z > z_buffer[get_index(i, y)])
-					{
-						image.set(i, y, pixel.vertexColor);
-						z_buffer[get_index(i, y)] = pixel.vertex.z;
-					}
-				}
-			}
-		}
-
-		//scan the top triangle
-		float shortEdgeTop = t.vertex[2].vertex.y - t.vertex[1].vertex.y;
-		if (shortEdgeTop != 0)
-		{
-			for (int y = std::ceil(t.vertex[1].vertex.y - 0.5f); y < std::ceil(t.vertex[2].vertex.y - 0.5f); y++)
-			{
-				if (y < 0 || y >= height) continue;
-
-				float shortLerp = ((float)y + 0.5f - t.vertex[1].vertex.y) / shortEdgeTop;
-				float longLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / longEdge;
-				
-				auto interpClipW = [](float w0, float w1, float t) -> float {
-					float invW = (1.0f - t) / w0 + t / w1;
-					return (std::fabs(invW) > 1e-8f) ? (1.0f / invW) : w0;
-				};
-				Vertex shortVertex = perspectiveLerp(t.vertex[1], t.vertex[2], shortLerp, csp[1], csp[2]);
-				Vertex longVertex = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
-				shortVertex.vertex = lerp(t.vertex[1].vertex, t.vertex[2].vertex, shortLerp);
-				longVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[2].vertex, longLerp);
-				myEigen::Vector4f shortClip(0, 0, 0, interpClipW(csp[1].w, csp[2].w, shortLerp));
-				myEigen::Vector4f longClip(0, 0, 0, interpClipW(csp[0].w, csp[2].w, longLerp));
-				
-				if (shortVertex.vertex.x > longVertex.vertex.x)
-				{
-					std::swap(shortVertex, longVertex);
-					std::swap(shortClip, longClip);
-				}
-
-				float spanWidth = longVertex.vertex.x - shortVertex.vertex.x;
-				if (spanWidth == 0) continue;
-
-				for (int i = std::ceil(shortVertex.vertex.x - 0.5f); i < std::ceil(longVertex.vertex.x - 0.5f); i++)
-				{
-					if (i < 0 || i >= width) continue;
-					float lerpNumber = ((float)i + 0.5f - shortVertex.vertex.x) / spanWidth;
-					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortClip, longClip);
-					pixel.vertex = lerp(shortVertex.vertex, longVertex.vertex, lerpNumber);
-
-					pixel.vertexColor = shader.FragmentShader(pixel);
-
-					if (pixel.vertex.z > z_buffer[get_index(i, y)])
-					{
-						image.set(i, y, pixel.vertexColor);
-						z_buffer[get_index(i, y)] = pixel.vertex.z;
-					}
-				}
-			}
-		}
-
-	}
-
 
 	static inline bool edgePassTopLeft(const float side, const myEigen::Vector4f& v1, const myEigen::Vector4f& v2, bool ccw)
 	{
@@ -642,12 +372,11 @@ namespace rst {
 						int py = y + b;
 						if (px < 0 || px >= width || py < 0 || py >= height) continue;
 						if (pixel[a][b].empty()) continue;
+						int zIdx = get_index(px, py);
+						if (!(pixel[a][b].vertex.z > z_buffer[zIdx])) continue;
 						pixel[a][b].vertexColor = shader.FragmentShader(pixel[a][b]);
-						if (pixel[a][b].vertex.z > z_buffer[get_index(px, py)])
-						{
-							image.set(px, py, pixel[a][b].vertexColor);
-							z_buffer[get_index(px, py)] = pixel[a][b].vertex.z;
-						}
+						image.set(px, py, pixel[a][b].vertexColor);
+						z_buffer[zIdx] = pixel[a][b].vertex.z;
 					}
 				}
 			}

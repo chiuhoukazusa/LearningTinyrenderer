@@ -159,15 +159,10 @@ namespace rst
 				std::string textureName = trimWhitespace(s.substr(7));
 				map_Ks = loadTextureMipmap(root, textureName);
 			}
-			else if (s.compare(0, 7, "map_Ns ") == 0)
+			else if (s.compare(0, 7, "map_Ns ") == 0 || s.compare(0, 6, "map_d ") == 0)
 			{
-				std::string textureName = trimWhitespace(s.substr(7));
-				map_Ns = loadTextureMipmap(root, textureName);
-			}
-			else if (s.compare(0, 6, "map_d ") == 0)
-			{
-				std::string textureName = trimWhitespace(s.substr(6));
-				map_d = loadTextureMipmap(root, textureName);
+				// Shader does not sample map_Ns or map_d; skip loading and mipmap generation.
+				continue;
 			}
 			else if (s.compare(0, 9, "map_Bump ") == 0)
 			{

@@ -20,8 +20,9 @@ namespace rst {
 	class rasterizer {
 		public:
 			rasterizer(const std::string& filename, const TGAImage &image, const PointLight& light);
+			rasterizer(const std::string& filename, int width, int height, int bpp, const PointLight& light);
 			void draw_line(const myEigen::Vector2i&, const myEigen::Vector2i&);
-			void output();
+			bool output();
 
 			void SetCamera(const myEigen::Vector3f& eye_pos);
 			void SetGaze(const myEigen::Vector3f& gaze_dir);
@@ -35,18 +36,14 @@ namespace rst {
 			TriangleVertexOrder GetVertexOrder();
 			void draw(std::vector<std::shared_ptr<Mesh>>& MeshList, IShader& shader);
 		private:
-			std::vector<Vertex> clip_Cohen_Sutherland(const Triangle& t, const std::array<myEigen::Vector4f, 3>& clipSpacePos);
-			Line clip_line(const Line& line, const std::array<myEigen::Vector4f, 2>& clipSpacePos);
 			bool insideTriangle(const Triangle& m, const float x, const float y);
 			void rasterize_wireframe(const Triangle& m);
-			void rasterize_edge_walking(const Triangle& m, IShader& shader,
-				const std::array<myEigen::Vector4f, 3>& clipSpacePos);
 			void rasterize_edge_equation(const Triangle& m, IShader& shader,
 				const std::array<myEigen::Vector4f, 3>& clipSpacePos);
 
 		private:
-			const TGAColor white = TGAColor(255, 255, 255, 255);//°×É«
-			const TGAColor red = TGAColor(255, 0, 0, 255);//ºìÉ«
+			const TGAColor white = TGAColor(255, 255, 255, 255);//ç™½è‰²
+			const TGAColor red = TGAColor(255, 0, 0, 255);//çº¢è‰²
 			std::string filename;
 			int width, height;
 			TGAImage image;
