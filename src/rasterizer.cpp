@@ -652,12 +652,11 @@ namespace rst {
 						int py = y + b;
 						if (px < 0 || px >= width || py < 0 || py >= height) continue;
 						if (pixel[a][b].empty()) continue;
+						int zIdx = get_index(px, py);
+						if (!(pixel[a][b].vertex.z > z_buffer[zIdx])) continue;
 						pixel[a][b].vertexColor = shader.FragmentShader(pixel[a][b]);
-						if (pixel[a][b].vertex.z > z_buffer[get_index(px, py)])
-						{
-							image.set(px, py, pixel[a][b].vertexColor);
-							z_buffer[get_index(px, py)] = pixel[a][b].vertex.z;
-						}
+						image.set(px, py, pixel[a][b].vertexColor);
+						z_buffer[zIdx] = pixel[a][b].vertex.z;
 					}
 				}
 			}
