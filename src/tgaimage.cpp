@@ -2,9 +2,12 @@
 #include <cstring>
 #include "tgaimage.h"
 
-TGAImage::TGAImage(const int w, const int h, const int bpp) : w(w), h(h), bpp(bpp), data(w* h* bpp, 0) {}
+TGAImage::TGAImage(const int w, const int h, const int bpp)
+    : w(w > 0 ? w : 0), h(h > 0 ? h : 0), bpp(bpp > 0 ? bpp : 0),
+      data((w > 0 && h > 0 && bpp > 0) ? (static_cast<size_t>(w) * static_cast<size_t>(h) * static_cast<size_t>(bpp)) : 0, 0) {}
 
 bool TGAImage::read_tga_file(const std::string filename) {
+    w = 0; h = 0; bpp = 0; data.clear();
     std::ifstream in;
     in.open(filename, std::ios::binary);
     if (!in.is_open()) {
@@ -19,19 +22,34 @@ bool TGAImage::read_tga_file(const std::string filename) {
         std::cerr << "an error occured while reading the header\n";
         return false;
     }
+    if (header.colormaptype != 0) {
+        in.close();
+        std::cerr << "unsupported colormap type " << (int)header.colormaptype << "\n";
+        return false;
+    }
+    if (header.idlength > 0) {
+        in.ignore(header.idlength);
+        if (!in.good()) {
+            in.close();
+            std::cerr << "an error occured while skipping image ID\n";
+            return false;
+        }
+    }
     w = header.width;
     h = header.height;
     bpp = header.bitsperpixel >> 3;
     if (w <= 0 || h <= 0 || (bpp != GRAYSCALE && bpp != RGB && bpp != RGBA)) {
+        w = 0; h = 0; bpp = 0; data.clear();
         in.close();
         std::cerr << "bad bpp (or width/height) value\n";
         return false;
     }
-    size_t nbytes = bpp * w * h;
+    size_t nbytes = static_cast<size_t>(w) * static_cast<size_t>(h) * static_cast<size_t>(bpp);
     data = std::vector<std::uint8_t>(nbytes, 0);
     if (3 == header.datatypecode || 2 == header.datatypecode) {
-        in.read(reinterpret_cast<char*>(data.data()), nbytes);
+        in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(nbytes));
         if (!in.good()) {
+            w = 0; h = 0; bpp = 0; data.clear();
             in.close();
             std::cerr << "an error occured while reading the data\n";
             return false;
@@ -39,12 +57,14 @@ bool TGAImage::read_tga_file(const std::string filename) {
     }
     else if (10 == header.datatypecode || 11 == header.datatypecode) {
         if (!load_rle_data(in)) {
+            w = 0; h = 0; bpp = 0; data.clear();
             in.close();
             std::cerr << "an error occured while reading the data\n";
             return false;
         }
     }
     else {
+        w = 0; h = 0; bpp = 0; data.clear();
         in.close();
         std::cerr << "unknown file format " << (int)header.datatypecode << "\n";
         return false;
@@ -59,7 +79,7 @@ bool TGAImage::read_tga_file(const std::string filename) {
 }
 
 bool TGAImage::load_rle_data(std::ifstream& in) {
-    size_t pixelcount = w * h;
+    size_t pixelcount = static_cast<size_t>(w) * static_cast<size_t>(h);
     size_t currentpixel = 0;
     size_t currentbyte = 0;
     TGAColor colorbuffer;
@@ -73,6 +93,10 @@ bool TGAImage::load_rle_data(std::ifstream& in) {
         if (chunkheader < 128) {
             chunkheader++;
             for (int i = 0; i < chunkheader; i++) {
+                if (currentpixel >= pixelcount) {
+                    std::cerr << "Too many pixels read\n";
+                    return false;
+                }
                 in.read(reinterpret_cast<char*>(colorbuffer.bgra), bpp);
                 if (!in.good()) {
                     std::cerr << "an error occured while reading the header\n";
@@ -81,10 +105,6 @@ bool TGAImage::load_rle_data(std::ifstream& in) {
                 for (int t = 0; t < bpp; t++)
                     data[currentbyte++] = colorbuffer.bgra[t];
                 currentpixel++;
-                if (currentpixel > pixelcount) {
-                    std::cerr << "Too many pixels read\n";
-                    return false;
-                }
             }
         }
         else {
@@ -95,13 +115,13 @@ bool TGAImage::load_rle_data(std::ifstream& in) {
                 return false;
             }
             for (int i = 0; i < chunkheader; i++) {
-                for (int t = 0; t < bpp; t++)
-                    data[currentbyte++] = colorbuffer.bgra[t];
-                currentpixel++;
-                if (currentpixel > pixelcount) {
+                if (currentpixel >= pixelcount) {
                     std::cerr << "Too many pixels read\n";
                     return false;
                 }
+                for (int t = 0; t < bpp; t++)
+                    data[currentbyte++] = colorbuffer.bgra[t];
+                currentpixel++;
             }
         }
     } while (currentpixel < pixelcount);
@@ -132,7 +152,8 @@ bool TGAImage::write_tga_file(const std::string filename, const bool vflip, cons
         return false;
     }
     if (!rle) {
-        out.write(reinterpret_cast<const char*>(data.data()), w * h * bpp);
+        size_t nbytes = static_cast<size_t>(w) * static_cast<size_t>(h) * static_cast<size_t>(bpp);
+        out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(nbytes));
         if (!out.good()) {
             std::cerr << "can't unload raw data\n";
             out.close();
@@ -169,7 +190,7 @@ bool TGAImage::write_tga_file(const std::string filename, const bool vflip, cons
 // TODO: it is not necessary to break a raw chunk for two equal pixels (for the matter of the resulting size)
 bool TGAImage::unload_rle_data(std::ofstream& out) const {
     const std::uint8_t max_chunk_length = 128;
-    size_t npixels = w * h;
+    size_t npixels = static_cast<size_t>(w) * static_cast<size_t>(h);
     size_t curpix = 0;
     while (curpix < npixels) {
         size_t chunkstart = curpix * bpp;

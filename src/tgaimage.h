@@ -1,6 +1,9 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <string>
 #include <vector>
 
 #pragma pack(push,1)
@@ -31,19 +34,42 @@ struct TGAColor {
     }
     std::uint8_t& operator[](const int i) { return bgra[i]; }
 
+    static inline std::uint8_t clampByte(float v) {
+        if (!(v > 0.0f)) return 0; // catches negative and NaN
+        if (v >= 255.0f) return 255;
+        return static_cast<std::uint8_t>(v + 0.5f);
+    }
     inline TGAColor operator+(const TGAColor& color) const {
-        return TGAColor(bgra[2] + color.bgra[2], bgra[1] + color.bgra[1], bgra[0] + color.bgra[0], bgra[3] + color.bgra[3]);
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) + static_cast<float>(color.bgra[2])),
+            clampByte(static_cast<float>(bgra[1]) + static_cast<float>(color.bgra[1])),
+            clampByte(static_cast<float>(bgra[0]) + static_cast<float>(color.bgra[0])),
+            clampByte(static_cast<float>(bgra[3]) + static_cast<float>(color.bgra[3])));
     }
     inline TGAColor operator*(const TGAColor& color) const {
-        return TGAColor(bgra[2] * color.bgra[2], bgra[1] * color.bgra[1], bgra[0] * color.bgra[0], bgra[3] * color.bgra[3]);
+        constexpr float inv255 = 1.0f / 255.0f;
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) * static_cast<float>(color.bgra[2]) * inv255),
+            clampByte(static_cast<float>(bgra[1]) * static_cast<float>(color.bgra[1]) * inv255),
+            clampByte(static_cast<float>(bgra[0]) * static_cast<float>(color.bgra[0]) * inv255),
+            clampByte(static_cast<float>(bgra[3]) * static_cast<float>(color.bgra[3]) * inv255));
     }
     inline TGAColor operator*(const float t) const {
-        return TGAColor(bgra[2] * t, bgra[1] * t, bgra[0] * t, bgra[3] * t);
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) * t),
+            clampByte(static_cast<float>(bgra[1]) * t),
+            clampByte(static_cast<float>(bgra[0]) * t),
+            clampByte(static_cast<float>(bgra[3]) * t));
     }
 };
 
 inline TGAColor ColorLerp(const TGAColor& color1, const TGAColor& color2, float t) {
-    return color1 * (1 - t) + color2 * t;
+    float s = 1.0f - t;
+    return TGAColor(
+        TGAColor::clampByte(static_cast<float>(color1.bgra[2]) * s + static_cast<float>(color2.bgra[2]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[1]) * s + static_cast<float>(color2.bgra[1]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[0]) * s + static_cast<float>(color2.bgra[0]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[3]) * s + static_cast<float>(color2.bgra[3]) * t));
 }
 
 struct TGAImage {
@@ -59,6 +85,7 @@ struct TGAImage {
     void set(const int x, const int y, const TGAColor& c);
     int width()  const;
     int height() const;
+    int bytespp() const { return bpp; }
     bool empty() const;
 private:
     bool   load_rle_data(std::ifstream& in);

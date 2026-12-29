@@ -65,7 +65,14 @@ namespace myEigen {
 			return std::sqrt(Norm());
 		}
 		Vector2<T>& Normalize() {
-			operator/=(Length());
+			float len = Length();
+			if (len > 1e-8f) {
+				operator/=(len);
+			}
+			else {
+				x = 0;
+				y = 0;
+			}
 			return *this;
 		}
 		friend std::ostream& operator<<(std::ostream& os, const Vector2<T>& v) {
@@ -148,7 +155,15 @@ namespace myEigen {
 			return std::sqrt(Norm());
 		}
 		Vector3<T>& Normalize() {
-			operator/=(Length());
+			float len = Length();
+			if (len > 1e-8f) {
+				operator/=(len);
+			}
+			else {
+				x = 0;
+				y = 0;
+				z = 0;
+			}
 			return *this;
 		}
 		friend std::ostream& operator<<(std::ostream& os, const Vector3<T>& v) {
@@ -236,7 +251,16 @@ namespace myEigen {
 			return std::sqrt(Norm());
 		}
 		Vector4<T>& Normalize() {
-			operator/=(Length());
+			float len = Length();
+			if (len > 1e-8f) {
+				operator/=(len);
+			}
+			else {
+				x = 0;
+				y = 0;
+				z = 0;
+				w = 0;
+			}
 			return *this;
 		}
 		Vector3<T> xyz() const {

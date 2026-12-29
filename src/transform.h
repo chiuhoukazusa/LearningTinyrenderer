@@ -25,8 +25,10 @@ namespace rst {
 		myEigen::Vector3<T> operator()(const myEigen::Vector3<T>& v) const {
 			myEigen::Vector4<T> v1(v.x, v.y, v.z, 1);
 			v1 = m * v1;
-			myEigen::Vector3<T> v2(v1.x, v1.y, v1.z);
-			return v2;
+			if (v1.w != static_cast<T>(1) && std::fabs(static_cast<double>(v1.w)) > 1e-8) {
+				return myEigen::Vector3<T>(v1.x / v1.w, v1.y / v1.w, v1.z / v1.w);
+			}
+			return myEigen::Vector3<T>(v1.x, v1.y, v1.z);
 		}
 		template<typename T>
 		myEigen::Vector4<T> operator()(const myEigen::Vector4<T>& v) const { return m * v; }
