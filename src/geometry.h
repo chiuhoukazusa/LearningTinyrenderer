@@ -1,4 +1,6 @@
 #pragma once
+#include <array>
+#include <cmath>
 #include "myEigen.hpp"
 #include "tgaimage.h"
 
@@ -64,7 +66,7 @@ namespace rst {
 			{
 				return true;
 			}
-			if (isnan(vertex.x) && isnan(vertex.y) && isnan(vertex.z) && isnan(vertex.w))
+			if (std::isnan(vertex.x) && std::isnan(vertex.y) && std::isnan(vertex.z) && std::isnan(vertex.w))
 			{
 				return true;
 			}

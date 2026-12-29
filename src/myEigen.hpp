@@ -1,6 +1,8 @@
 #pragma once
 #include <iostream>
-#include <math.h>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 
 
 namespace myEigen {
@@ -36,9 +38,8 @@ namespace myEigen {
 		Vector2<T> operator*(U s) const {
 			return Vector2<T>(x * s, y * s);
 		}
-		template<>
 		Vector2<T> operator*(const Vector2<T>& v) const {
-			return Vector3<T>(x * v.x, y * v.y);
+			return Vector2<T>(x * v.x, y * v.y);
 		}
 		template<typename U>
 		Vector2<T>& operator*=(U s) {
@@ -49,7 +50,6 @@ namespace myEigen {
 		Vector2<T> operator/(U s) const {
 			return Vector2<T>(x / s, y / s);
 		}
-		template<>
 		Vector2<T> operator/(Vector2<T> v) const {
 			return Vector2<T>(x / v.x, y / v.y);
 		}
@@ -72,7 +72,7 @@ namespace myEigen {
 			return os << v.x << "," << v.y;
 		}
 		friend Vector2<T> operator*(const T& r, const Vector2<T>& v) {
-			return Vector2<T> *r;
+			return v * r;
 		}
 	};
 
@@ -121,7 +121,6 @@ namespace myEigen {
 		Vector3<T> operator*(U s) const {
 			return Vector3<T>(x * s, y * s, z * s);
 		}
-		template<>
 		Vector3<T> operator*(const Vector3<T>& v) const {
 			return Vector3<T>(x * v.x, y * v.y, z * v.z);
 		}
@@ -134,7 +133,6 @@ namespace myEigen {
 		Vector3<T> operator/(U s) const {
 			return Vector3<T>(x / s, y / s, z / s);
 		}
-		template<>
 		Vector3<T> operator/(Vector3<T> v) const {
 			return Vector3<T>(x / v.x, y / v.y, z / v.z);
 		}
@@ -157,7 +155,7 @@ namespace myEigen {
 			return os << v.x << "," << v.y << "," << v.z;
 		}
 		friend Vector3<T> operator*(const T& r, const Vector3<T>& v) {
-			return Vector3<T> *r;
+			return v * r;
 		}
 	};
 
@@ -211,9 +209,8 @@ namespace myEigen {
 		Vector4<T> operator*(U s) const {
 			return Vector4<T>(x * s, y * s, z * s, w * s);
 		}
-		template<>
 		Vector4<T> operator*(const Vector4<T>& v) const {
-			return Vector3<T>(x * v.x, y * v.y, z * v.z, w * v.w);
+			return Vector4<T>(x * v.x, y * v.y, z * v.z, w * v.w);
 		}
 		template<typename U>
 		Vector4<T>& operator*=(U s) {
@@ -224,7 +221,6 @@ namespace myEigen {
 		Vector4<T> operator/(U s) const {
 			return Vector4<T>(x / s, y / s, z / s, w / s);
 		}
-		template<>
 		Vector4<T> operator/(Vector4<T> v) const {
 			return Vector4<T>(x / v.x, y / v.y, z / v.z, w / v.w);
 		}
@@ -250,7 +246,7 @@ namespace myEigen {
 			return os << v.x << "," << v.y << "," << v.z << "," << v.w;
 		}
 		friend Vector4<T> operator*(const T& r, const Vector4<T>& v) {
-			return Vector4<T> * r;
+			return v * r;
 		}
 	};
 
@@ -452,13 +448,17 @@ namespace myEigen {
 
 	inline Matrixf3x3 Matrix3x3Inverse(const Matrixf3x3& m) {
 		float DetM = Matrix3x3Determinant(m);
+		if (std::fabs(DetM) < 1e-8f) {
+			return Matrixf3x3();
+		}
 		float InverseDetM = 1.0f / DetM;
 		Matrixf3x3 CofMat;
 		for (int i = 0; i < 3; i++)
 		{
 			for (int j = 0; j < 3; j++)
 			{
-				CofMat.m[i][j] = pow(-1, i + j) * Matrix2x2Determinant(Matrix3x3CMinor(m, i, j));
+				float sign = ((i + j) & 1) ? -1.0f : 1.0f;
+				CofMat.m[i][j] = sign * Matrix2x2Determinant(Matrix3x3CMinor(m, i, j));
 			}
 		}
 		return Matrix3x3Transpose(CofMat * InverseDetM);
@@ -574,21 +574,25 @@ namespace myEigen {
 	}
 	
 	inline float Matrix4x4Determinant(const Matrixf4x4& m) {
-		return m.m[0][0] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 0)) +
+		return m.m[0][0] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 0)) -
 			m.m[0][1] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 1)) +
-			m.m[0][2] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 2)) +
+			m.m[0][2] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 2)) -
 			m.m[0][3] * Matrix3x3Determinant(Matrix4x4CMinor(m, 0, 3));
 	}
 
 	inline Matrixf4x4 Matrix4x4Inverse(const Matrixf4x4& m) {
 		float DetM = Matrix4x4Determinant(m);
+		if (std::fabs(DetM) < 1e-8f) {
+			return Matrixf4x4();
+		}
 		float InverseDetM = 1.0f / DetM;
 		Matrixf4x4 CofMat;
 		for (int i = 0; i < 4; i++)
 		{
 			for (int j = 0; j < 4; j++)
 			{
-				CofMat.m[i][j] = pow(-1, i + j) * Matrix3x3Determinant(Matrix4x4CMinor(m, i, j));
+				float sign = ((i + j) & 1) ? -1.0f : 1.0f;
+				CofMat.m[i][j] = sign * Matrix3x3Determinant(Matrix4x4CMinor(m, i, j));
 			}
 		}
 		return Matrix4x4Transpose(CofMat * InverseDetM);

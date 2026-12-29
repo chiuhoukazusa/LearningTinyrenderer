@@ -93,8 +93,8 @@ namespace rst {
 	void Triangle::setNormal(const myEigen::Vector4f newNorm[3])
 	{ 
 		vertex[0].normal = newNorm[0];
-		vertex[0].normal = newNorm[1];
-		vertex[0].normal = newNorm[2];
+		vertex[1].normal = newNorm[1];
+		vertex[2].normal = newNorm[2];
 	}
 	void Triangle::setColor(int index, const TGAColor& newColor) { vertex[index].vertexColor = newColor; }
 	void Triangle::setColor(const TGAColor newColor[3]) 

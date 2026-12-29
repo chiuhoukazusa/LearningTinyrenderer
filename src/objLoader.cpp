@@ -1,6 +1,7 @@
 
 #include "objLoader.h"
 #include <fstream>
+#include <iostream>
 #include <sstream>
 
 namespace rst
@@ -16,20 +17,18 @@ namespace rst
 			return;
 		}
 		std::string objLine;
-		while (!obj.eof())
+		while (std::getline(obj, objLine))
 		{
-			std::getline(obj, objLine);
 			std::istringstream s(objLine);
 			std::string header;
 			char trash;
-			int cur_obj = objects.size() - 1;
-			int cur_mesh;
-			if(!objects.empty()) cur_mesh = objects[cur_obj].meshes.size() - 1;
+			int cur_obj = static_cast<int>(objects.size()) - 1;
+			int cur_mesh = -1;
+			if (cur_obj >= 0) cur_mesh = static_cast<int>(objects[cur_obj].meshes.size()) - 1;
 			if (objLine.compare(0, 7, "mtllib ") == 0)
 			{
 				s >> header;
 				s >> mtlfilename;
-				mtlfilename = mtlfilename;
 			}
 			else if(objLine.compare(0, 2, "o ") == 0)
 			{
@@ -63,20 +62,48 @@ namespace rst
 			}
 			else if (objLine.compare(0, 7, "usemtl ") == 0)
 			{
+				if (objects.empty())
+				{
+					objects.push_back(Object());
+					cur_obj = 0;
+				}
 				std::string materialName;
 				s >> header;
 				s >> materialName;
 				Mesh mesh(mtlfilename, root, materialName);
-				objects[cur_obj].meshes.push_back(mesh);
+				objects[cur_obj].meshes.push_back(std::move(mesh));
 			}
 			else if (objLine.compare(0, 2, "f ") == 0)
 			{
-				int v[3], vt[3], vn[3];
+				if (objects.empty())
+				{
+					objects.push_back(Object());
+					cur_obj = 0;
+				}
+				if (objects[cur_obj].meshes.empty())
+				{
+					objects[cur_obj].meshes.emplace_back(mtlfilename, root, "");
+					cur_mesh = 0;
+				}
+				int v[3] = { 0, 0, 0 }, vt[3] = { 0, 0, 0 }, vn[3] = { 0, 0, 0 };
 				s >> header;
+				bool valid = true;
 				for (size_t i = 0; i < 3; i++)
 				{
-					s >> v[i] >> trash >> vt[i] >> trash >> vn[i];
+					if (!(s >> v[i] >> trash >> vt[i] >> trash >> vn[i]))
+					{
+						valid = false;
+						break;
+					}
+					if (v[i] < 1 || v[i] > static_cast<int>(verts.size()) ||
+						vt[i] < 1 || vt[i] > static_cast<int>(texcoords.size()) ||
+						vn[i] < 1 || vn[i] > static_cast<int>(normals.size()))
+					{
+						valid = false;
+						break;
+					}
 				}
+				if (!valid) continue;
 				Vertex vertex[3]
 				{ 
 					Vertex(verts[v[0] - 1], TGAColor(255, 255, 255), normals[vn[0] - 1], texcoords[vt[0] - 1]),

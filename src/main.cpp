@@ -5,9 +5,12 @@
 #include "objLoader.h"
 #include "shader.h"
 #include "transform.h"
-#include <string>
+#include <algorithm>
+#include <cassert>
 #include <chrono>
+#include <memory>
 #include <random>
+#include <string>
 using std::cout;
 using std::cin;
 using std::endl;
@@ -78,7 +81,7 @@ namespace rst
                 int f_mipmap_level = floor(mipmap_level);
                 int c_mipmap_level = ceil(mipmap_level);
 
-                if (f_mipmap_level < 0) __debugbreak();
+                assert(f_mipmap_level >= 0);
 
 				TGAColor f_var = bilinearInterpolate(texture[f_mipmap_level],
 					texcoord.x * texture[f_mipmap_level].width(),
@@ -146,7 +149,7 @@ namespace rst
             viewing         = Camera(eye_pos, gaze_dir, view_up);
             projection      = Perspective(zneardis, zfardis, fovY, aspect);
 
-            Transform mvn   = modeling * viewing;
+            Transform mvn   = viewing * modeling;
             mvn.toNormal();
 
             //model space -> world space -> camera space
