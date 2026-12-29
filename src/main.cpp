@@ -302,12 +302,11 @@ int main(int argc, char** argv)
     //std::string root = "obj/mary/";
     //rst::Model model(root, "Marry.obj");
 
-    for (auto& o:model.objects)
+    for (auto& o : model.objects)
     {
         for (auto& m : o.meshes)
         {
-            std::shared_ptr<rst::Mesh> m1 = std::make_shared<rst::Mesh>(m);
-            MeshList.push_back(m1);
+            MeshList.push_back(std::make_shared<rst::Mesh>(std::move(m)));
         }
     }
 
