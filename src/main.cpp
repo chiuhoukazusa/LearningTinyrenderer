@@ -57,9 +57,9 @@ namespace rst
 				float mipmap_level = 0;
 				if (ddx != -1.0f || ddy != -1.0f)
 				{
-                    float max_level = texture.size() - 1;
+                    float max_level = static_cast<float>(texture.size() - 1);
                     float d = std::max(ddx * texture[0].width(), ddy * texture[0].height());
-                    mipmap_level = std::log2(d);
+                    mipmap_level = (d > 0.0f) ? std::log2(d) : 0.0f;
                     if (mipmap_level < 0)
                     {
                         mipmap_level = 0;
@@ -112,12 +112,12 @@ namespace rst
 			//Ka
             Ka = sample(texcoord, material->map_Ka);
             if (Ka.x == -200 && Ka.y == -200 && Ka.z == -200)
-                Ka = material->Ke;
+                Ka = material->Ka;
 
 			//Ks
             Ks = sample(texcoord, material->map_Ks);
             if (Ks.x == -200 && Ks.y == -200 && Ks.z == -200)
-                Ks = material->Ke;
+                Ks = material->Ks;
 
 		}
 
@@ -181,101 +181,84 @@ namespace rst
             calculate_Texture(material, vertex.texcoord, Ka, Kd, Ks, Ke);
 
             Normal = myEigen::Vector3f(vertex.normal.x, vertex.normal.y, vertex.normal.z).Normalize();
-            //Bump
+            //Bump (tangent-space normal mapping via 2x2 UV Jacobian inverse)
             if (!material->map_Bump.empty())
             {
                 myEigen::Vector3f uv = sample(vertex.texcoord, material->map_Bump);
-           
+                myEigen::Vector3f uv_vec(uv.x * 2.0f - 1.0f,
+                                         uv.y * 2.0f - 1.0f,
+                                         uv.z * 2.0f - 1.0f);
+                myEigen::Vector3f n = uv_vec.Normalize();
 
-                myEigen::Vector3f uv_vec((double)uv.x * 2.0f - 1.0f,
-                                         (double)uv.y * 2.0f - 1.0f,
-                                         (double)uv.z * 2.0f - 1.0f);
-
-                myEigen::Vector3f			n = uv_vec.Normalize();
-
-                myEigen::Vector3f        p1p0 = (tri_cameraspace.vertex[1].vertex - tri_cameraspace.vertex[0].vertex).xyz();
-                myEigen::Vector3f        p2p0 = (tri_cameraspace.vertex[2].vertex - tri_cameraspace.vertex[0].vertex).xyz();
-                myEigen::Vector3f	       fu = myEigen::Vector3f(tri_cameraspace.vertex[1].texcoord.x - tri_cameraspace.vertex[0].texcoord.x,
-                                                                  tri_cameraspace.vertex[2].texcoord.x - tri_cameraspace.vertex[0].texcoord.x,
-                                                                  0.0f);
-                myEigen::Vector3f	       fv = myEigen::Vector3f(tri_cameraspace.vertex[1].texcoord.y - tri_cameraspace.vertex[0].texcoord.y,
-                                                                  tri_cameraspace.vertex[2].texcoord.y - tri_cameraspace.vertex[0].texcoord.y,
-                                                                  0.0f);
-                myEigen::Matrixf3x3         A = myEigen::Matrix3x3Transpose(myEigen::Matrixf3x3(p1p0, p2p0, Normal));
-                auto				A_inverse = myEigen::Matrix3x3Inverse(A);
-
-                myEigen::Vector3f           T = A_inverse * fu;
-                myEigen::Vector3f           B = A_inverse * fv;
-
-                myEigen::Matrixf3x3 TBN(T.Normalize(), B.Normalize(), Normal);
-                Normal = (TBN * n).Normalize();
-                //Normal = n;
-                //Normal = myEigen::Vector3f(vertex.normal.x, vertex.normal.y, vertex.normal.z).Normalize();
+                myEigen::Vector3f e1 = (tri_cameraspace.vertex[1].vertex - tri_cameraspace.vertex[0].vertex).xyz();
+                myEigen::Vector3f e2 = (tri_cameraspace.vertex[2].vertex - tri_cameraspace.vertex[0].vertex).xyz();
+                float du1 = tri_cameraspace.vertex[1].texcoord.x - tri_cameraspace.vertex[0].texcoord.x;
+                float dv1 = tri_cameraspace.vertex[1].texcoord.y - tri_cameraspace.vertex[0].texcoord.y;
+                float du2 = tri_cameraspace.vertex[2].texcoord.x - tri_cameraspace.vertex[0].texcoord.x;
+                float dv2 = tri_cameraspace.vertex[2].texcoord.y - tri_cameraspace.vertex[0].texcoord.y;
+                float det = du1 * dv2 - du2 * dv1;
+                if (std::fabs(det) > 1e-8f)
+                {
+                    float invDet = 1.0f / det;
+                    myEigen::Vector3f T = (e1 * dv2 - e2 * dv1) * invDet;
+                    T = T - Normal * myEigen::dotProduct(Normal, T);
+                    if (T.Norm() > 1e-8f)
+                    {
+                        T.Normalize();
+                        myEigen::Vector3f B = (e2 * du1 - e1 * du2) * invDet;
+                        float handedness = (myEigen::dotProduct(myEigen::crossProduct(Normal, T), B) < 0.0f) ? -1.0f : 1.0f;
+                        B = myEigen::crossProduct(Normal, T) * handedness;
+                        B.Normalize();
+                        myEigen::Matrixf3x3 TBN(T, B, Normal);
+                        Normal = (TBN * n).Normalize();
+                    }
+                }
             }
 
-            //Vertex a = payload.vertex;
-            //a.vertexColor = TGAColor(payload.vertex.texcoord.x * 255.0f, payload.vertex.texcoord.y * 255.0f, 255.0f);
-            //return a;
-            //Kd = myEigen::Vector3f(0.5);
-            //Ks = Kd;
             float Ns = material->Ns;
             float Ie = 0;
-            auto pos = vertex.worldPos.xyz();
+            // Transform interpolated worldPos into camera space to match Normal, viewdir, and light.position.
+            myEigen::Vector3f pos = viewing(vertex.worldPos).xyz();
+            myEigen::Vector3f viewdir = (-pos).Normalize();
 
-            myEigen::Vector3f color(1, 1, 1);
-            for (auto& light : lights)
+            myEigen::Vector3f color(0.0f, 0.0f, 0.0f);
+            if (material->illum == 0)
             {
-                //emission
+                color = Kd;
+            }
+            else
+            {
                 auto emission = Ke * Ie;
+                auto ambient = Ka * 0.1f;
+                color = emission + ambient;
 
-                //ambiant
-                auto ambient = Ka * 0.1;
-
-                //if (!payload.material.map_Bump.empty())
-                    //__debugbreak();
-
-                //diffuse
-                auto lightdir = (light.position - pos).Normalize();
-                auto r_2 = (light.position - pos).Norm();
-                auto irradiance = myEigen::dotProduct(Normal, lightdir);
-                auto diffuse = Kd * std::max(0.0f, irradiance) * light.intensity
-                    / r_2;
-
-                //specular
-                auto viewdir = (-pos).Normalize();
-                auto h = (viewdir + lightdir).Normalize();
-                auto specular = Ks * light.intensity * std::pow(std::max(0.0f, myEigen::dotProduct(h, Normal)), Ns)
-                    / r_2;
-
-                if (material->illum == 0)
+                for (auto& light : lights)
                 {
-                    color.x *= Kd.x;
-                    color.y *= Kd.y;
-                    color.z *= Kd.z;
-                }
-                else if (material->illum == 1)
-                {
-                    color.x *= emission.x + ambient.x + diffuse.x;
-                    color.y *= emission.y + ambient.y + diffuse.y;
-                    color.z *= emission.z + ambient.z + diffuse.z;
-                }
-                else if (material->illum == 2)
-                {
-                    color.x *= emission.x + ambient.x + diffuse.x + specular.x;
-                    color.y *= emission.y + ambient.y + diffuse.y + specular.y;
-                    color.z *= emission.z + ambient.z + diffuse.z + specular.z;
+                    myEigen::Vector3f lightVec = light.position - pos;
+                    float r_2 = std::max(lightVec.Norm(), 1e-4f);
+                    myEigen::Vector3f lightdir = lightVec.Normalize();
+
+                    float irradiance = std::max(0.0f, myEigen::dotProduct(Normal, lightdir));
+                    auto diffuse = Kd * irradiance * light.intensity / r_2;
+                    color += diffuse;
+
+                    if (material->illum == 2)
+                    {
+                        auto h = (viewdir + lightdir).Normalize();
+                        float spec = std::pow(std::max(0.0f, myEigen::dotProduct(h, Normal)), Ns);
+                        auto specular = Ks * light.intensity * spec / r_2;
+                        color += specular;
+                    }
                 }
             }
             color = color * 255.0f;
 
-            color.x = color.x > 255.0f ? 255.0f : color.x;
-            color.y = color.y > 255.0f ? 255.0f : color.y;
-            color.z = color.z > 255.0f ? 255.0f : color.z;
+            auto clampByte = [](float c) -> std::uint8_t {
+                if (!std::isfinite(c)) return 0;
+                return static_cast<std::uint8_t>(std::clamp(c, 0.0f, 255.0f));
+            };
 
-            //if (color.x == 0 && color.y == 0 && color.z == 0)
-               // __debugbreak();
-
-            return TGAColor(color.x, color.y, color.z);
+            return TGAColor(clampByte(color.x), clampByte(color.y), clampByte(color.z));
         }
     };
 }
