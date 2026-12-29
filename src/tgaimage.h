@@ -1,6 +1,9 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <string>
 #include <vector>
 
 #pragma pack(push,1)
@@ -31,14 +34,30 @@ struct TGAColor {
     }
     std::uint8_t& operator[](const int i) { return bgra[i]; }
 
+    static inline std::uint8_t clampByte(float v) {
+        if (!std::isfinite(v)) return 0;
+        return static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(v)), 0, 255));
+    }
     inline TGAColor operator+(const TGAColor& color) const {
-        return TGAColor(bgra[2] + color.bgra[2], bgra[1] + color.bgra[1], bgra[0] + color.bgra[0], bgra[3] + color.bgra[3]);
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) + static_cast<float>(color.bgra[2])),
+            clampByte(static_cast<float>(bgra[1]) + static_cast<float>(color.bgra[1])),
+            clampByte(static_cast<float>(bgra[0]) + static_cast<float>(color.bgra[0])),
+            clampByte(static_cast<float>(bgra[3]) + static_cast<float>(color.bgra[3])));
     }
     inline TGAColor operator*(const TGAColor& color) const {
-        return TGAColor(bgra[2] * color.bgra[2], bgra[1] * color.bgra[1], bgra[0] * color.bgra[0], bgra[3] * color.bgra[3]);
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) * static_cast<float>(color.bgra[2]) / 255.0f),
+            clampByte(static_cast<float>(bgra[1]) * static_cast<float>(color.bgra[1]) / 255.0f),
+            clampByte(static_cast<float>(bgra[0]) * static_cast<float>(color.bgra[0]) / 255.0f),
+            clampByte(static_cast<float>(bgra[3]) * static_cast<float>(color.bgra[3]) / 255.0f));
     }
     inline TGAColor operator*(const float t) const {
-        return TGAColor(bgra[2] * t, bgra[1] * t, bgra[0] * t, bgra[3] * t);
+        return TGAColor(
+            clampByte(static_cast<float>(bgra[2]) * t),
+            clampByte(static_cast<float>(bgra[1]) * t),
+            clampByte(static_cast<float>(bgra[0]) * t),
+            clampByte(static_cast<float>(bgra[3]) * t));
     }
 };
 
@@ -59,6 +78,7 @@ struct TGAImage {
     void set(const int x, const int y, const TGAColor& c);
     int width()  const;
     int height() const;
+    int bytespp() const { return bpp; }
     bool empty() const;
 private:
     bool   load_rle_data(std::ifstream& in);
