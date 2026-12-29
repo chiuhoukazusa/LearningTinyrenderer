@@ -548,21 +548,26 @@ namespace rst {
 	}
 
 
-	static bool edgePassTopLeft(const float side, const myEigen::Vector4f& v1, const myEigen::Vector4f& v2, bool ccw)
+	static inline bool edgePassTopLeft(const float side, const myEigen::Vector4f& v1, const myEigen::Vector4f& v2, bool ccw)
 	{
-		float edgeLen = std::hypot(v2.x - v1.x, v2.y - v1.y);
-		float eps = 1e-6f * std::max(1.0f, edgeLen);
+		float dx = v2.x - v1.x;
+		float dy = v2.y - v1.y;
+		float manhattan = std::fabs(dx) + std::fabs(dy);
+		float eps = 1e-6f * std::max(1.0f, manhattan);
 		if (ccw)
 		{
-			// side = -(v2 - v1) x (p - v1), so CCW interior satisfies side <= 0.
+			// Fast path avoids checking edge orientation when clearly inside/outside.
+			if (side < -eps) return true;
+			if (side > eps) return false;
 			bool isTopLeft = (v1.y > v2.y) || (v1.y == v2.y && v1.x > v2.x);
-			return isTopLeft ? (side <= eps) : (side < -eps);
+			return isTopLeft;
 		}
 		else
 		{
-			// CW interior satisfies side >= 0.
+			if (side > eps) return true;
+			if (side < -eps) return false;
 			bool isTopLeft = (v1.y < v2.y) || (v1.y == v2.y && v1.x < v2.x);
-			return isTopLeft ? (side >= -eps) : (side > eps);
+			return isTopLeft;
 		}
 	}
 

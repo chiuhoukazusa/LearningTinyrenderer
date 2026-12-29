@@ -50,10 +50,8 @@ namespace rst
 		float fw = static_cast<float>(tw);
 		float fh = static_cast<float>(th);
 
-		u = std::fmod(u, fw);
-		if (u < 0.0f) u += fw;
-		v = std::fmod(v, fh);
-		if (v < 0.0f) v += fh;
+		u -= std::floor(u / fw) * fw;
+		v -= std::floor(v / fh) * fh;
 
 		float uu = u - 0.5f;
 		float vv = v - 0.5f;

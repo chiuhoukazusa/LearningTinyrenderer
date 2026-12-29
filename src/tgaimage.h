@@ -35,8 +35,9 @@ struct TGAColor {
     std::uint8_t& operator[](const int i) { return bgra[i]; }
 
     static inline std::uint8_t clampByte(float v) {
-        if (!std::isfinite(v)) return 0;
-        return static_cast<std::uint8_t>(std::clamp(static_cast<int>(std::lround(v)), 0, 255));
+        if (!(v > 0.0f)) return 0; // catches negative and NaN
+        if (v >= 255.0f) return 255;
+        return static_cast<std::uint8_t>(v + 0.5f);
     }
     inline TGAColor operator+(const TGAColor& color) const {
         return TGAColor(
@@ -46,11 +47,12 @@ struct TGAColor {
             clampByte(static_cast<float>(bgra[3]) + static_cast<float>(color.bgra[3])));
     }
     inline TGAColor operator*(const TGAColor& color) const {
+        constexpr float inv255 = 1.0f / 255.0f;
         return TGAColor(
-            clampByte(static_cast<float>(bgra[2]) * static_cast<float>(color.bgra[2]) / 255.0f),
-            clampByte(static_cast<float>(bgra[1]) * static_cast<float>(color.bgra[1]) / 255.0f),
-            clampByte(static_cast<float>(bgra[0]) * static_cast<float>(color.bgra[0]) / 255.0f),
-            clampByte(static_cast<float>(bgra[3]) * static_cast<float>(color.bgra[3]) / 255.0f));
+            clampByte(static_cast<float>(bgra[2]) * static_cast<float>(color.bgra[2]) * inv255),
+            clampByte(static_cast<float>(bgra[1]) * static_cast<float>(color.bgra[1]) * inv255),
+            clampByte(static_cast<float>(bgra[0]) * static_cast<float>(color.bgra[0]) * inv255),
+            clampByte(static_cast<float>(bgra[3]) * static_cast<float>(color.bgra[3]) * inv255));
     }
     inline TGAColor operator*(const float t) const {
         return TGAColor(
@@ -62,7 +64,12 @@ struct TGAColor {
 };
 
 inline TGAColor ColorLerp(const TGAColor& color1, const TGAColor& color2, float t) {
-    return color1 * (1 - t) + color2 * t;
+    float s = 1.0f - t;
+    return TGAColor(
+        TGAColor::clampByte(static_cast<float>(color1.bgra[2]) * s + static_cast<float>(color2.bgra[2]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[1]) * s + static_cast<float>(color2.bgra[1]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[0]) * s + static_cast<float>(color2.bgra[0]) * t),
+        TGAColor::clampByte(static_cast<float>(color1.bgra[3]) * s + static_cast<float>(color2.bgra[3]) * t));
 }
 
 struct TGAImage {
