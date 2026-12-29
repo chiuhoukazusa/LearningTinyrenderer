@@ -10,11 +10,15 @@ namespace rst {
 		float xc = v3.vertex.x; float yc = v3.vertex.y;
 		float x = pixel.x; float y = pixel.y;
 
-		float gamma = ((ya - yb) * x + (xb - xa) * y + xa * yb - xb * ya) /
-			((ya - yb) * xc + (xb - xa) * yc + xa * yb - xb * ya);
-		float beta = ((ya - yc) * x + (xc - xa) * y + xa * yc - xc * ya) /
-			((ya - yc) * xb + (xc - xa) * yb + xa * yc - xc * ya);
-		float alpha = 1 - beta - gamma;
+		float denom_g = (ya - yb) * xc + (xb - xa) * yc + xa * yb - xb * ya;
+		float denom_b = (ya - yc) * xb + (xc - xa) * yb + xa * yc - xc * ya;
+		if (std::fabs(denom_g) < 1e-8f || std::fabs(denom_b) < 1e-8f) {
+			return Vertex();
+		}
+
+		float gamma = ((ya - yb) * x + (xb - xa) * y + xa * yb - xb * ya) / denom_g;
+		float beta = ((ya - yc) * x + (xc - xa) * y + xa * yc - xc * ya) / denom_b;
+		float alpha = 1.0f - beta - gamma;
 
 		return v1 * alpha + v2 * beta + v3 * gamma;
 	}
@@ -27,18 +31,35 @@ namespace rst {
 		float xc = v3.vertex.x; float yc = v3.vertex.y;
 		float x = pixel.x; float y = pixel.y;
 
-		float g = ((ya - yb) * x + (xb - xa) * y + xa * yb - xb * ya) /
-			((ya - yb) * xc + (xb - xa) * yc + xa * yb - xb * ya);
-		float b = ((ya - yc) * x + (xc - xa) * y + xa * yc - xc * ya) /
-			((ya - yc) * xb + (xc - xa) * yb + xa * yc - xc * ya);
-		float a = 1 - b - g;
+		float denom_g = (ya - yb) * xc + (xb - xa) * yc + xa * yb - xb * ya;
+		float denom_b = (ya - yc) * xb + (xc - xa) * yb + xa * yc - xc * ya;
+		if (std::fabs(denom_g) < 1e-8f || std::fabs(denom_b) < 1e-8f) {
+			return Vertex();
+		}
+		if (std::fabs(v[0].w) < 1e-8f || std::fabs(v[1].w) < 1e-8f || std::fabs(v[2].w) < 1e-8f) {
+			return Vertex();
+		}
 
-		float W = 1.0f / (a / v[0].w + b / v[1].w + g / v[2].w);
+		float g = ((ya - yb) * x + (xb - xa) * y + xa * yb - xb * ya) / denom_g;
+		float b = ((ya - yc) * x + (xc - xa) * y + xa * yc - xc * ya) / denom_b;
+		float a = 1.0f - b - g;
+
+		float invW = a / v[0].w + b / v[1].w + g / v[2].w;
+		if (std::fabs(invW) < 1e-8f || !std::isfinite(invW)) {
+			return Vertex();
+		}
+		float W = 1.0f / invW;
 		float beta = (b / v[1].w) * W;
-		float gamma = (g / v[2].w)* W;
+		float gamma = (g / v[2].w) * W;
 		float alpha = 1.0f - beta - gamma;
-		
-		return v1 * alpha + v2 * beta + v3 * gamma;
+
+		// Screen-space x/y/z are linear in screen coordinates; interpolate attributes with perspective-correct weights.
+		myEigen::Vector4f screenPos = v1.vertex * a + v2.vertex * b + v3.vertex * g;
+		TGAColor color = v1.vertexColor * alpha + v2.vertexColor * beta + v3.vertexColor * gamma;
+		myEigen::Vector4f normal = v1.normal * alpha + v2.normal * beta + v3.normal * gamma;
+		myEigen::Vector2f texcoord = v1.texcoord * alpha + v2.texcoord * beta + v3.texcoord * gamma;
+		myEigen::Vector4f worldPos = v1.worldPos * alpha + v2.worldPos * beta + v3.worldPos * gamma;
+		return Vertex(screenPos, color, normal, texcoord, worldPos);
 	}
 	Triangle::Triangle() {
 		for (int i = 0; i < 3; i++)
@@ -46,6 +67,7 @@ namespace rst {
 			vertex[i].vertex = myEigen::Vector4f(0.0f, 0.0f, 0.0f, 1.0f);
 			vertex[i].normal = myEigen::Vector4f(0.0f, 0.0f, 0.0f, 0.0f);
 			vertex[i].vertexColor = TGAColor();
+			vertex[i].valid = true;
 		}
 	}
 

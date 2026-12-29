@@ -1,4 +1,5 @@
 #include "transform.h"
+#include <utility>
 
 namespace rst {
 	constexpr float MY_PI = 3.14159265359f;
@@ -10,7 +11,6 @@ namespace rst {
 
 	void Transform::undo() {
 		std::swap(m, mInv);
-		m = myEigen::Matrix4x4Inverse(mInv);
 	}
 
 	Transform Translate(const myEigen::Vector3f& delta) {
@@ -112,7 +112,7 @@ namespace rst {
 		myEigen::Vector4f NewX(newX.x, newX.y, newX.z, 0);
 		myEigen::Vector4f NewY(newY.x, newY.y, newY.z, 0);
 		myEigen::Vector4f NewZ(newZ.x, newZ.y, newZ.z, 0);
-		myEigen::Vector4f NewZero(newZero.x, newZero.y, newZero.z, 0);
+		myEigen::Vector4f NewZero(newZero.x, newZero.y, newZero.z, 1);
 		NewX.Normalize();
 		NewY.Normalize();
 		NewZ.Normalize();
@@ -130,9 +130,23 @@ namespace rst {
 
 	Transform Camera(const myEigen::Vector3f& eye_pos,const myEigen::Vector3f& gaze_dir,const myEigen::Vector3f& view_up)
 	{
-		myEigen::Vector3f newx = myEigen::crossProduct(view_up, -gaze_dir);
-		myEigen::Vector3f newy = view_up;
 		myEigen::Vector3f newz = -gaze_dir;
+		if (newz.Norm() < 1e-8f) {
+			newz = myEigen::Vector3f(0, 0, 1);
+		}
+		else {
+			newz.Normalize();
+		}
+		myEigen::Vector3f newx = myEigen::crossProduct(view_up, newz);
+		if (newx.Norm() < 1e-8f) {
+			myEigen::Vector3f fallbackUp = (std::fabs(newz.y) < 0.9f)
+				? myEigen::Vector3f(0, 1, 0)
+				: myEigen::Vector3f(1, 0, 0);
+			newx = myEigen::crossProduct(fallbackUp, newz);
+		}
+		newx.Normalize();
+		myEigen::Vector3f newy = myEigen::crossProduct(newz, newx);
+		newy.Normalize();
 		myEigen::Vector3f newzero = eye_pos;
 		return WolrdToNewCoordinate(newx, newy, newz, newzero);
 	}

@@ -12,26 +12,27 @@ namespace rst {
 		myEigen::Vector4f normal;
 		myEigen::Vector2f texcoord;
 		myEigen::Vector4f worldPos;
+		bool valid = false;
 		Vertex() :
-			vertex(), vertexColor(), normal(), texcoord() {}
+			vertex(), vertexColor(), normal(), texcoord(), worldPos(), valid(false) {}
 		Vertex(const myEigen::Vector4f& vertex,
 			const TGAColor& vertexColor,
 			const myEigen::Vector4f& normal,
 			const myEigen::Vector2f& texcoord) :
-			vertex(vertex), vertexColor(vertexColor), normal(normal), texcoord(texcoord){}
+			vertex(vertex), vertexColor(vertexColor), normal(normal), texcoord(texcoord), valid(true) {}
 
 		Vertex(const myEigen::Vector3f& vertex,
 			const TGAColor& vertexColor,
 			const myEigen::Vector3f& normal,
 			const myEigen::Vector2f& texcoord) :
 			vertex(vertex.x, vertex.y, vertex.z, 1), vertexColor(vertexColor),
-			normal(normal.x, normal.y, normal.z, 0), texcoord(texcoord){}
+			normal(normal.x, normal.y, normal.z, 0), texcoord(texcoord), valid(true) {}
 		Vertex(const myEigen::Vector4f& vertex,
 			const TGAColor& vertexColor,
 			const myEigen::Vector4f& normal,
 			const myEigen::Vector2f& texcoord,
 			const myEigen::Vector4f& worldPos) :
-			vertex(vertex), vertexColor(vertexColor), normal(normal), texcoord(texcoord), worldPos(worldPos) {}
+			vertex(vertex), vertexColor(vertexColor), normal(normal), texcoord(texcoord), worldPos(worldPos), valid(true) {}
 
 		Vertex(const myEigen::Vector3f& vertex,
 			const TGAColor& vertexColor,
@@ -39,15 +40,19 @@ namespace rst {
 			const myEigen::Vector2f& texcoord,
 			const myEigen::Vector3f& worldPos) :
 			vertex(vertex.x, vertex.y, vertex.z, 1), vertexColor(vertexColor),
-			normal(normal.x, normal.y, normal.z, 0), texcoord(texcoord), 
-			worldPos(worldPos.x, worldPos.y, worldPos.z, 1){}
-		
+			normal(normal.x, normal.y, normal.z, 0), texcoord(texcoord),
+			worldPos(worldPos.x, worldPos.y, worldPos.z, 1), valid(true) {}
+
 		Vertex operator+(const Vertex& v) const {
-			return Vertex(vertex + v.vertex, vertexColor + v.vertexColor,
-						  normal + v.normal, texcoord + v.texcoord, worldPos + v.worldPos);
+			Vertex out(vertex + v.vertex, vertexColor + v.vertexColor,
+					   normal + v.normal, texcoord + v.texcoord, worldPos + v.worldPos);
+			out.valid = valid || v.valid;
+			return out;
 		}
 		Vertex operator*(const float x) const {
-			return Vertex(vertex * x, vertexColor * x, normal * x, texcoord * x, worldPos * x);
+			Vertex out(vertex * x, vertexColor * x, normal * x, texcoord * x, worldPos * x);
+			out.valid = valid;
+			return out;
 		}
 		Vertex& operator=(const Vertex& v) {
 			vertex = v.vertex;
@@ -55,22 +60,12 @@ namespace rst {
 			normal = v.normal;
 			texcoord = v.texcoord;
 			worldPos = v.worldPos;
+			valid = v.valid;
 			return *this;
 		}
-		bool empty()
+		bool empty() const
 		{
-			if (vertex.x == 0 && vertex.y == 0 && vertex.z == 0 && vertex.w == 0 &&
-				(int)vertexColor.bgra[0] == 0 && (int)vertexColor.bgra[1] == 0 && (int)vertexColor.bgra[2] == 0 && (int)vertexColor.bgra[3] == 0 &&
-				normal.x == 0 && vertex.y == 0 && vertex.z == 0 && vertex.w == 0 &&
-				texcoord.x == 0 && texcoord.y == 0)
-			{
-				return true;
-			}
-			if (std::isnan(vertex.x) && std::isnan(vertex.y) && std::isnan(vertex.z) && std::isnan(vertex.w))
-			{
-				return true;
-			}
-			return false;
+			return !valid;
 		}
 	};
 
@@ -86,14 +81,16 @@ namespace rst {
 	inline Vertex perspectiveLerp(const Vertex& v1, const Vertex& v2, const float t,
 		const myEigen::Vector4f& v1c, const myEigen::Vector4f& v2c)
 	{
-		float correctLerp = t * v2c.w / ((1 - t) * v1c.w + t * v2c.w);
+		float denom = (1.0f - t) * v2c.w + t * v1c.w;
+		float correctLerp = (std::fabs(denom) > 1e-8f) ? (t * v1c.w / denom) : t;
 		return lerp(v1, v2, correctLerp);
 	}
 
 	inline myEigen::Vector4f perspectiveLerp(const myEigen::Vector4f& v1, const myEigen::Vector4f& v2, const float t,
 		const myEigen::Vector4f& v1c, const myEigen::Vector4f& v2c)
 	{
-		float correctLerp = t * v2c.w / ((1 - t) * v1c.w + t * v2c.w);
+		float denom = (1.0f - t) * v2c.w + t * v1c.w;
+		float correctLerp = (std::fabs(denom) > 1e-8f) ? (t * v1c.w / denom) : t;
 		return lerp(v1, v2, correctLerp);
 	}
 
