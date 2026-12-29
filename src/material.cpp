@@ -9,6 +9,7 @@ namespace rst
 	Material::Material(const std::string& filename, const std::string& root, const std::string& materialName)
 	{
 		name = materialName;
+		if (filename.empty()) return;
 
 		std::ifstream mtl;
 		mtl.open(root + filename, std::ifstream::in);
@@ -20,9 +21,8 @@ namespace rst
 		std::string mtlLine;
 		std::vector<std::string> mtlDescribe;
 		bool isWrite = false;
-		while (!mtl.eof())
+		while (std::getline(mtl, mtlLine))
 		{
-			std::getline(mtl, mtlLine);
 
 			if (mtlLine.compare(0, 7, "newmtl ") == 0)
 				if (mtlLine.compare(7, materialName.size(), materialName) == 0)

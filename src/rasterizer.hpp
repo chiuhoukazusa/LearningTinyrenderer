@@ -7,6 +7,7 @@
 #include "material.h"
 #include "objLoader.h"
 #include <functional>
+#include <memory>
 
 namespace rst {
 
