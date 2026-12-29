@@ -14,7 +14,7 @@ namespace rst {
 			mInv = myEigen::Matrix4x4Inverse(m);
 		}
 		Transform(const myEigen::Matrixf4x4& m) :m(m), mInv(myEigen::Matrix4x4Inverse(m)) {}
-		Transform(const myEigen::Matrixf4x4& m, const myEigen::Matrixf4x4& mInv) :m(m), mInv(myEigen::Matrix4x4Inverse(mInv)) {}
+		Transform(const myEigen::Matrixf4x4& m, const myEigen::Matrixf4x4& mInv) :m(m), mInv(mInv) {}
 
 		Transform operator*(const Transform& t) {
 			Transform ans(this->m * t.m, myEigen::Matrix4x4Inverse(this->m * t.m));
