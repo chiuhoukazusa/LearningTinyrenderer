@@ -90,7 +90,7 @@ namespace rst {
 		return Transform(m, myEigen::Matrix4x4Transpose(m));
 	}
 
-	Transform WolrdToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
+	Transform WorldToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
 		const myEigen::Vector3f& newZero)
 	{
 		myEigen::Vector4f NewX(newX.x, newX.y, newX.z, 0);
@@ -148,7 +148,7 @@ namespace rst {
 		myEigen::Vector3f newy = myEigen::crossProduct(newz, newx);
 		newy.Normalize();
 		myEigen::Vector3f newzero = eye_pos;
-		return WolrdToNewCoordinate(newx, newy, newz, newzero);
+		return WorldToNewCoordinate(newx, newy, newz, newzero);
 	}
 
 	Transform Orthographic(float left, float bottom, float near, float right, float top, float far)

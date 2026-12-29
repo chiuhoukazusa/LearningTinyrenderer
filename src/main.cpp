@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cassert>
 #include <chrono>
+#include <filesystem>
 #include <memory>
 #include <random>
 #include <string>
@@ -292,6 +293,13 @@ int main(int argc, char** argv)
     light.position = rst::Camera(eye_pos, gaze_dir, view_up)(light.position);
     shader.lights.push_back(light);
 
+    std::error_code dirEc;
+    std::filesystem::create_directories("result", dirEc);
+    if (dirEc) {
+        std::cerr << "Failed to create result directory: " << dirEc.message() << endl;
+        return 1;
+    }
+
     while (true)
     {
         std::string filename = "result/output" + std::to_string(frame);
@@ -307,7 +315,10 @@ int main(int argc, char** argv)
         rst.SetRotateAxis(myEigen::Vector3f(0, 1, 0));
         //rst.TurnOnBackCulling();
         rst.draw(MeshList, shader);
-        rst.output();
+        if (!rst.output()) {
+            std::cerr << "Failed to write frame " << frame << endl;
+            return 1;
+        }
         cout << "frame:" << frame << endl;
         frame++;
         angle += 5;

@@ -7,6 +7,7 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <limits>
 
 namespace rst {
@@ -14,7 +15,7 @@ namespace rst {
 		:filename(f), image(img), width(img.width()), height(img.height()),
 		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light)
 	{
-		image.flip_vertically(); /*让坐标原点位于图像左下角*/
+		image.flip_vertically(); /*璁╁潗鏍囧師鐐逛綅浜庡浘鍍忓乏涓嬭*/
 
 		eye_pos = myEigen::Vector3f(0, 0, 0);
 		gaze_dir = myEigen::Vector3f(0, 0, -1);
@@ -99,8 +100,17 @@ namespace rst {
 		}
 	}
 
-	void rasterizer::output() {
-		image.write_tga_file(filename + ".tga");
+	bool rasterizer::output() {
+		std::filesystem::path outPath(filename + ".tga");
+		if (outPath.has_parent_path()) {
+			std::error_code ec;
+			std::filesystem::create_directories(outPath.parent_path(), ec);
+			if (ec) {
+				std::cerr << "Failed to create output directory: " << outPath.parent_path() << " (" << ec.message() << ")" << std::endl;
+				return false;
+			}
+		}
+		return image.write_tga_file(outPath.string());
 	}
 
 	void rasterizer::SetCamera(const myEigen::Vector3f& eye_pos)

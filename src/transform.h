@@ -47,14 +47,14 @@ namespace rst {
 	Transform RotateY(float theta);
 	Transform RotateZ(float theta);
 	Transform Rotate(const myEigen::Vector3f& axis, float theta);
-	Transform WolrdToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
+	Transform WorldToNewCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
 		const myEigen::Vector3f& newZero);
 	Transform NewToWorldCoordinate(const myEigen::Vector3f& newX, const myEigen::Vector3f& newY, const myEigen::Vector3f& newZ,
 		const myEigen::Vector3f& newZero);
 
-	Transform Modeling(const myEigen::Vector3f& translate = (0),
-		const myEigen::Vector3f& scale = (1),
-		const myEigen::Vector3f& axis = (0), float theta = 0);
+	Transform Modeling(const myEigen::Vector3f& translate = myEigen::Vector3f(0),
+		const myEigen::Vector3f& scale = myEigen::Vector3f(1),
+		const myEigen::Vector3f& axis = myEigen::Vector3f(0), float theta = 0);
 	Transform Camera(const myEigen::Vector3f& eye_pos,const myEigen::Vector3f& gaze_dir,const myEigen::Vector3f& view_up);
 	Transform Orthographic(float left, float bottom, float near, float right, float top, float far);
 	Transform Orthographic(const myEigen::Vector3f& lbn, const myEigen::Vector3f& rtf);

@@ -21,7 +21,7 @@ namespace rst {
 		public:
 			rasterizer(const std::string& filename, const TGAImage &image, const PointLight& light);
 			void draw_line(const myEigen::Vector2i&, const myEigen::Vector2i&);
-			void output();
+			bool output();
 
 			void SetCamera(const myEigen::Vector3f& eye_pos);
 			void SetGaze(const myEigen::Vector3f& gaze_dir);
@@ -45,8 +45,8 @@ namespace rst {
 				const std::array<myEigen::Vector4f, 3>& clipSpacePos);
 
 		private:
-			const TGAColor white = TGAColor(255, 255, 255, 255);//°×É«
-			const TGAColor red = TGAColor(255, 0, 0, 255);//ºìÉ«
+			const TGAColor white = TGAColor(255, 255, 255, 255);//ç™½è‰²
+			const TGAColor red = TGAColor(255, 0, 0, 255);//çº¢è‰²
 			std::string filename;
 			int width, height;
 			TGAImage image;

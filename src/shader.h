@@ -1,5 +1,4 @@
 #pragma once
-#pragma optimize ("", off)
 #include <cmath>
 #include <string>
 #include "myEigen.hpp"
@@ -78,6 +77,7 @@ namespace rst
 
 	class IShader {
 	public:
+		virtual ~IShader() = default;
 		virtual void setmtl(Material& material) = 0;
 		virtual void setddx(const float ddx) = 0;
 		virtual void setddy(const float ddy) = 0;
@@ -85,4 +85,3 @@ namespace rst
 		virtual TGAColor FragmentShader(Vertex& vertex) = 0;
 	};
 }
-#pragma optimize ("", on)
