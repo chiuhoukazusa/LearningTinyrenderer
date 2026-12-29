@@ -36,12 +36,8 @@ namespace rst {
 			TriangleVertexOrder GetVertexOrder();
 			void draw(std::vector<std::shared_ptr<Mesh>>& MeshList, IShader& shader);
 		private:
-			std::vector<Vertex> clip_Cohen_Sutherland(const Triangle& t, const std::array<myEigen::Vector4f, 3>& clipSpacePos);
-			Line clip_line(const Line& line, const std::array<myEigen::Vector4f, 2>& clipSpacePos);
 			bool insideTriangle(const Triangle& m, const float x, const float y);
 			void rasterize_wireframe(const Triangle& m);
-			void rasterize_edge_walking(const Triangle& m, IShader& shader,
-				const std::array<myEigen::Vector4f, 3>& clipSpacePos);
 			void rasterize_edge_equation(const Triangle& m, IShader& shader,
 				const std::array<myEigen::Vector4f, 3>& clipSpacePos);
 

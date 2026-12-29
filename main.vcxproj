@@ -145,10 +145,8 @@
   <ItemGroup>
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\material.cpp" />
-    <ClCompile Include="src\myEigen.cpp" />
     <ClCompile Include="src\objLoader.cpp" />
     <ClCompile Include="src\rasterizer.cpp" />
-    <ClCompile Include="src\shader.cpp" />
     <ClCompile Include="src\tgaimage.cpp" />
     <ClCompile Include="src\transform.cpp" />
     <ClCompile Include="src\geometry.cpp" />

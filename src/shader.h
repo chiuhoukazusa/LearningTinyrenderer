@@ -26,17 +26,6 @@ namespace rst
 		std::string getType() { return std::string("PointLight"); }
 	};
 
-	class DirectionalLight : public Light
-	{
-	public:
-		myEigen::Vector3f direction;
-		float intensity;
-	public:
-		DirectionalLight(const myEigen::Vector3f& direction, const float intensity)
-			:direction(direction), intensity(intensity) {}
-		std::string getType() { return std::string("DirectionalLight"); }
-	};
-
 	inline TGAColor bilinearInterpolate(const TGAImage& texture, float u, float v)
 	{
 		if (texture.empty() || texture.width() <= 0 || texture.height() <= 0)

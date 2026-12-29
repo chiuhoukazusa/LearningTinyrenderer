@@ -11,7 +11,6 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <random>
 #include <string>
 using std::cout;
 using std::cin;
@@ -43,7 +42,6 @@ namespace rst
 
     private:
         Material* material;
-        Vertex vertex;
         float ddx = 1;
         float ddy = 1;
         Triangle tri_cameraspace;
