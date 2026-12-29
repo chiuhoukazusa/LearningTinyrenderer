@@ -1,5 +1,6 @@
 #pragma once
 #pragma optimize ("", off)
+#include <cmath>
 #include <string>
 #include "myEigen.hpp"
 #include "tgaimage.h"
@@ -39,42 +40,42 @@ namespace rst
 
 	inline TGAColor bilinearInterpolate(const TGAImage& texture, float u, float v)
 	{
-		//return texture.get(u, v);
-		while (u > texture.width())
-		{
-			u -= texture.width();
-		}
-		while (v > texture.height())
-		{
-			v -= texture.height();
-		}
-		while (u < 0)
-		{
-			u += texture.width();
-		}
-		while (v < 0)
-		{
-			v += texture.height();
-		}
+		if (texture.empty() || texture.width() <= 0 || texture.height() <= 0)
+			return TGAColor(0, 0, 0, 255);
+		if (!std::isfinite(u) || !std::isfinite(v))
+			return TGAColor(0, 0, 0, 255);
+
+		int tw = texture.width();
+		int th = texture.height();
+		float fw = static_cast<float>(tw);
+		float fh = static_cast<float>(th);
+
+		u = std::fmod(u, fw);
+		if (u < 0.0f) u += fw;
+		v = std::fmod(v, fh);
+		if (v < 0.0f) v += fh;
 
 		float uu = u - 0.5f;
 		float vv = v - 0.5f;
 
-		//if (uu < 0) { __debugbreak(); }
-		//if (vv < 0) { __debugbreak(); }
+		int fx = static_cast<int>(std::floor(uu));
+		int fy = static_cast<int>(std::floor(vv));
+		float tx = uu - static_cast<float>(fx);
+		float ty = vv - static_cast<float>(fy);
 
-		auto c_u1 = myEigen::Vector2f(ceil(uu), floor(vv));
-		auto f_u1 = myEigen::Vector2f(floor(uu), floor(vv));
+		auto wrapIdx = [](int idx, int size) -> int {
+			int m = idx % size;
+			return m < 0 ? m + size : m;
+		};
+		int x0 = wrapIdx(fx, tw);
+		int x1 = wrapIdx(fx + 1, tw);
+		int y0 = wrapIdx(fy, th);
+		int y1 = wrapIdx(fy + 1, th);
 
-		TGAColor u_interpolated1 = ColorLerp(texture.get(f_u1.x, f_u1.y), texture.get(c_u1.x, c_u1.y), uu - floor(uu));
+		TGAColor u_interpolated1 = ColorLerp(texture.get(x0, y0), texture.get(x1, y0), tx);
+		TGAColor u_interpolated2 = ColorLerp(texture.get(x0, y1), texture.get(x1, y1), tx);
 
-		auto c_u2 = myEigen::Vector2f(ceil(uu), ceil(vv));
-		auto f_u2 = myEigen::Vector2f(floor(uu), ceil(vv));
-
-		TGAColor u_interpolated2 = ColorLerp(texture.get(f_u2.x, f_u2.y), texture.get(c_u2.x, c_u2.y), uu - floor(uu));
-
-		TGAColor out = ColorLerp(u_interpolated2, u_interpolated1, vv - floor(vv));
-		return out;
+		return ColorLerp(u_interpolated1, u_interpolated2, ty);
 	}
 
 	class IShader {

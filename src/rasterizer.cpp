@@ -6,12 +6,13 @@
 #include "geometry.h"
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace rst {
 	rasterizer::rasterizer(const std::string& f, const TGAImage& img, const PointLight& light)
 		:filename(f), image(img), width(img.width()), height(img.height()),
-		zneardis(0.1f), zfardis(50), fovY(45), aspect(1), light(light)
+		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light)
 	{
 		image.flip_vertically(); /*让坐标原点位于图像左下角*/
 
@@ -45,7 +46,7 @@ namespace rst {
 				y = v1.y;
 				xb = v0.x;
 			}
-			for (i = 0; x <= xb; i++) {
+			for (i = 0; x < xb; i++) {
 				x++;
 				if (px > 0) {
 					if ((dx > 0 && dy > 0) || (dx < 0 && dy < 0)) {
@@ -77,7 +78,7 @@ namespace rst {
 				y = v1.y;
 				yb = v0.y;
 			}
-			for (i = 0; y <= yb; i++) {
+			for (i = 0; y < yb; i++) {
 				y++;
 				if (py > 0) {
 					if ((dx > 0 && dy > 0) || (dx < 0 && dy < 0)) {
@@ -225,6 +226,19 @@ namespace rst {
 
 				for (size_t i = 0; i < clipped.size() - 2; i++)
 				{
+					if (backCulling)
+					{
+						const auto& p0 = clipped[0].vertex;
+						const auto& p1 = clipped[1 + i].vertex;
+						const auto& p2 = clipped[2 + i].vertex;
+						float signedArea = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+						bool isCCW = signedArea >= 0.0f;
+						if ((vertexOrder == TriangleVertexOrder::counterclockwise && !isCCW) ||
+							(vertexOrder == TriangleVertexOrder::clockwise && isCCW))
+						{
+							continue;
+						}
+					}
 					std::array<myEigen::Vector4f, 3> triClipPos{
 						clippedClipPos[0],
 						clippedClipPos[1 + i],
@@ -444,15 +458,21 @@ namespace rst {
 				float shortLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / shortEdgeBottom;
 				float longLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / longEdge;
 				
-				Vertex shortVertex = lerp(t.vertex[0], t.vertex[1], shortLerp);
-				Vertex longVertex = lerp(t.vertex[0], t.vertex[2], longLerp);
-				Vertex shortVertexC = perspectiveLerp(t.vertex[0], t.vertex[1], shortLerp, csp[0], csp[1]);
-				Vertex longVertexC = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
+				auto interpClipW = [](float w0, float w1, float t) -> float {
+					float invW = (1.0f - t) / w0 + t / w1;
+					return (std::fabs(invW) > 1e-8f) ? (1.0f / invW) : w0;
+				};
+				Vertex shortVertex = perspectiveLerp(t.vertex[0], t.vertex[1], shortLerp, csp[0], csp[1]);
+				Vertex longVertex = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
+				shortVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[1].vertex, shortLerp);
+				longVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[2].vertex, longLerp);
+				myEigen::Vector4f shortClip(0, 0, 0, interpClipW(csp[0].w, csp[1].w, shortLerp));
+				myEigen::Vector4f longClip(0, 0, 0, interpClipW(csp[0].w, csp[2].w, longLerp));
 
 				if (shortVertex.vertex.x > longVertex.vertex.x)
 				{
 					std::swap(shortVertex, longVertex);
-					std::swap(shortVertexC, longVertexC);
+					std::swap(shortClip, longClip);
 				}
 
 				float spanWidth = longVertex.vertex.x - shortVertex.vertex.x;
@@ -462,7 +482,8 @@ namespace rst {
 				{
 					if (i < 0 || i >= width) continue;
 					float lerpNumber = ((float)i + 0.5f - shortVertex.vertex.x) / spanWidth;
-					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortVertexC.vertex, longVertexC.vertex);
+					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortClip, longClip);
+					pixel.vertex = lerp(shortVertex.vertex, longVertex.vertex, lerpNumber);
 
 					pixel.vertexColor = shader.FragmentShader(pixel);
 
@@ -486,15 +507,21 @@ namespace rst {
 				float shortLerp = ((float)y + 0.5f - t.vertex[1].vertex.y) / shortEdgeTop;
 				float longLerp = ((float)y + 0.5f - t.vertex[0].vertex.y) / longEdge;
 				
-				Vertex shortVertex = lerp(t.vertex[1], t.vertex[2], shortLerp);
-				Vertex longVertex = lerp(t.vertex[0], t.vertex[2], longLerp);
-				Vertex shortVertexC = perspectiveLerp(t.vertex[1], t.vertex[2], shortLerp, csp[1], csp[2]);
-				Vertex longVertexC = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
+				auto interpClipW = [](float w0, float w1, float t) -> float {
+					float invW = (1.0f - t) / w0 + t / w1;
+					return (std::fabs(invW) > 1e-8f) ? (1.0f / invW) : w0;
+				};
+				Vertex shortVertex = perspectiveLerp(t.vertex[1], t.vertex[2], shortLerp, csp[1], csp[2]);
+				Vertex longVertex = perspectiveLerp(t.vertex[0], t.vertex[2], longLerp, csp[0], csp[2]);
+				shortVertex.vertex = lerp(t.vertex[1].vertex, t.vertex[2].vertex, shortLerp);
+				longVertex.vertex = lerp(t.vertex[0].vertex, t.vertex[2].vertex, longLerp);
+				myEigen::Vector4f shortClip(0, 0, 0, interpClipW(csp[1].w, csp[2].w, shortLerp));
+				myEigen::Vector4f longClip(0, 0, 0, interpClipW(csp[0].w, csp[2].w, longLerp));
 				
 				if (shortVertex.vertex.x > longVertex.vertex.x)
 				{
 					std::swap(shortVertex, longVertex);
-					std::swap(shortVertexC, longVertexC);
+					std::swap(shortClip, longClip);
 				}
 
 				float spanWidth = longVertex.vertex.x - shortVertex.vertex.x;
@@ -504,7 +531,8 @@ namespace rst {
 				{
 					if (i < 0 || i >= width) continue;
 					float lerpNumber = ((float)i + 0.5f - shortVertex.vertex.x) / spanWidth;
-					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortVertexC.vertex, longVertexC.vertex);
+					pixel = perspectiveLerp(shortVertex, longVertex, lerpNumber, shortClip, longClip);
+					pixel.vertex = lerp(shortVertex.vertex, longVertex.vertex, lerpNumber);
 
 					pixel.vertexColor = shader.FragmentShader(pixel);
 
@@ -520,20 +548,21 @@ namespace rst {
 	}
 
 
-	static int TopLeftRules(const float side, const myEigen::Vector4f& v1, const myEigen::Vector4f& v2,
-		const rst::TriangleVertexOrder& Order)
+	static bool edgePassTopLeft(const float side, const myEigen::Vector4f& v1, const myEigen::Vector4f& v2, bool ccw)
 	{
-		if (Order == TriangleVertexOrder::counterclockwise) {
-			if (fabs(side) < 1e-6) {
-				return ((v1.y > v2.y) || (v1.y == v2.y && v1.x > v2.x)) ? 0 : -1;
-			} else { return 0; }
+		float edgeLen = std::hypot(v2.x - v1.x, v2.y - v1.y);
+		float eps = 1e-6f * std::max(1.0f, edgeLen);
+		if (ccw)
+		{
+			// side = -(v2 - v1) x (p - v1), so CCW interior satisfies side <= 0.
+			bool isTopLeft = (v1.y > v2.y) || (v1.y == v2.y && v1.x > v2.x);
+			return isTopLeft ? (side <= eps) : (side < -eps);
 		}
 		else
 		{
-			if (fabs(side) < 1e-6) {
-				return ((v1.y < v2.y) || (v1.y == v2.y && v1.x < v2.x)) ? 0 : -1;
-			}
-			else { return 0; }
+			// CW interior satisfies side >= 0.
+			bool isTopLeft = (v1.y < v2.y) || (v1.y == v2.y && v1.x < v2.x);
+			return isTopLeft ? (side >= -eps) : (side > eps);
 		}
 	}
 
@@ -543,15 +572,17 @@ namespace rst {
 		myEigen::Vector4f v2 = m.vertex[1].vertex;
 		myEigen::Vector4f v3 = m.vertex[2].vertex;
 
+		float signedArea = (v2.x - v1.x) * (v3.y - v1.y) - (v2.y - v1.y) * (v3.x - v1.x);
+		if (std::fabs(signedArea) < 1e-8f) return false;
+		bool triCCW = signedArea > 0.0f;
+
 		float side1 = (v2.y - v1.y) * x + (v1.x - v2.x) * y + v2.x * v1.y - v1.x * v2.y;
 		float side2 = (v3.y - v2.y) * x + (v2.x - v3.x) * y + v3.x * v2.y - v2.x * v3.y;
 		float side3 = (v1.y - v3.y) * x + (v3.x - v1.x) * y + v1.x * v3.y - v3.x * v1.y;
 
-		side1 += TopLeftRules(side1, v1, v2, vertexOrder);
-		side2 += TopLeftRules(side2, v2, v3, vertexOrder);
-		side3 += TopLeftRules(side3, v3, v1, vertexOrder);
-
-		return (side1 >= 0 && side2 >= 0 && side3 >= 0) || (side1 <= 0 && side2 <= 0 && side3 <= 0);
+		return edgePassTopLeft(side1, v1, v2, triCCW) &&
+			   edgePassTopLeft(side2, v2, v3, triCCW) &&
+			   edgePassTopLeft(side3, v3, v1, triCCW);
 	}
 
 	void rasterizer::rasterize_edge_equation(const Triangle& m, IShader& shader, const std::array<myEigen::Vector4f, 3>& clipSpacePos)
@@ -584,13 +615,14 @@ namespace rst {
 
 				for (int i : {0, 1})
 				{
-					if (!pixel[i][0].empty() && !pixel[i][1].empty())
-					{
-						ddx = std::max(std::fabs((pixel[i][1].texcoord - pixel[i][0].texcoord).Length()), ddx);
-					}
+					// pixel[dx][dy]: varying index 0 is ddx (x-direction), varying index 1 is ddy (y-direction).
 					if (!pixel[0][i].empty() && !pixel[1][i].empty())
 					{
-						ddy = std::max(std::fabs((pixel[0][i].texcoord - pixel[1][i].texcoord).Length()), ddy);
+						ddx = std::max((pixel[1][i].texcoord - pixel[0][i].texcoord).Length(), ddx);
+					}
+					if (!pixel[i][0].empty() && !pixel[i][1].empty())
+					{
+						ddy = std::max((pixel[i][1].texcoord - pixel[i][0].texcoord).Length(), ddy);
 					}
 				}
 
