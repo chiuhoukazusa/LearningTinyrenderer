@@ -20,6 +20,7 @@ namespace rst {
 	class rasterizer {
 		public:
 			rasterizer(const std::string& filename, const TGAImage &image, const PointLight& light);
+			rasterizer(const std::string& filename, int width, int height, int bpp, const PointLight& light);
 			void draw_line(const myEigen::Vector2i&, const myEigen::Vector2i&);
 			bool output();
 

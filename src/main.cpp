@@ -325,9 +325,7 @@ int main(int argc, char** argv)
     while (true)
     {
         std::string filename = "result/output" + std::to_string(frame);
-        TGAImage image(700, 700, TGAImage::RGB);
-        
-        rst::rasterizer rst(filename, image, light);
+        rst::rasterizer rst(filename, width, height, TGAImage::RGB, light);
         //rst.SetCamera(myEigen::Vector3f(0, 1.8, 5));
         rst.SetCamera(eye_pos);
         rst.SetTheta(angle);

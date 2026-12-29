@@ -13,15 +13,22 @@
 namespace rst {
 	rasterizer::rasterizer(const std::string& f, const TGAImage& img, const PointLight& light)
 		:filename(f), image(img), width(img.width()), height(img.height()),
-		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light)
+		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light),
+		z_buffer(static_cast<size_t>(img.width()) * static_cast<size_t>(img.height()), -std::numeric_limits<float>::infinity())
 	{
-		image.flip_vertically(); /*让坐标原点位于图像左下角*/
-
 		eye_pos = myEigen::Vector3f(0, 0, 0);
 		gaze_dir = myEigen::Vector3f(0, 0, -1);
 		view_up = myEigen::Vector3f(0, 1, 0);
-		z_buffer.resize(img.width() * img.height());
-		std::fill(z_buffer.begin(), z_buffer.end(), -std::numeric_limits<float>::infinity());
+	}
+
+	rasterizer::rasterizer(const std::string& f, int w, int h, int bpp, const PointLight& light)
+		:filename(f), image(w, h, bpp), width(w), height(h),
+		rotateAxis(0, 1, 0), zneardis(0.1f), zfardis(50), fovY(45), aspect(1), theta(0.0f), light(light),
+		z_buffer(static_cast<size_t>(w) * static_cast<size_t>(h), -std::numeric_limits<float>::infinity())
+	{
+		eye_pos = myEigen::Vector3f(0, 0, 0);
+		gaze_dir = myEigen::Vector3f(0, 0, -1);
+		view_up = myEigen::Vector3f(0, 1, 0);
 	}
 
 	void rasterizer::draw_line(const myEigen::Vector2i& v0, const myEigen::Vector2i& v1) {
